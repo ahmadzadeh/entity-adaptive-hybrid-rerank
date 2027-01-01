@@ -25,7 +25,7 @@ See [docs/architecture.md](docs/architecture.md) for the workflow, scoring formu
 | Query classification | Microsoft-Decision-1.1 (`DECISION_MODEL_ID`) | AI gateway, `{LLM_BASE_URL}/v1/systemone` |
 | Dense embeddings (default tab) | Azure OpenAI `text-embedding-ada-002` (1536-d) | Azure OpenAI |
 | Dense embeddings (Gemma tab) | `google/embeddinggemma-2` (768-d) | `short-label-embeddings:gemma` Docker image, one `docker run` per query |
-| Dense embeddings (Qwen3 Business Instruction tab) | `Qwen/Qwen3-Embedding-0.6B` (1024-d), query instruction from `QWEN_QUERY_INSTRUCTION` | Local Python process, `uv run qwen/server.py`, port 8002; vectors in `embedding_qwen3_emb06b_cleaned` (`npm run embed:qwen`) |
+| Dense embeddings (Benchmark: OpenAI vs Qwen3 Instruction tab) | `Qwen/Qwen3-Embedding-0.6B` (1024-d), query instruction from `QWEN_QUERY_INSTRUCTION` | Local Python process, `uv run qwen/server.py`, port 8002; vectors in `embedding_qwen3_emb06b_cleaned` (`npm run embed:qwen`) |
 | Cross-encoder reranker | `BAAI/bge-reranker-v2-m3` (about 2.3 GB) | Local Python process, `npm run reranker`, port 8001 |
 | Multi-vector reranker | `BAAI/bge-m3` ColBERT token vectors (about 2.3 GB) | Local Python process, `npm run bge-m3`, port 8000 |
 | Name-only ranking | Okapi BM25 via [MiniSearch](https://github.com/lucaong/minisearch) | In process |
