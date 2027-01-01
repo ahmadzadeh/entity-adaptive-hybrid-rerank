@@ -93,6 +93,7 @@ export function createInfrastructure(env: Env) {
       plainEmbedder: qwenPlainEmbedder,
       tables: qwenTables,
       instruction: env.QWEN_QUERY_INSTRUCTION,
+      minScore: env.QWEN_MIN_SCORE,
     },
     adaBaseline: {
       embedder: adaClient,

@@ -18,6 +18,11 @@ const adaRerankInputSchema = adaInputSchema.extend({
   minRelativeScore: z.number().min(0).max(1).default(0.05),
 });
 
+/** minScore overrides QWEN_MIN_SCORE for one request; 0 returns every result. */
+const qwenInputSchema = adaInputSchema.extend({
+  minScore: z.number().min(0).max(1).optional(),
+});
+
 const WORKFLOW_KEYS = {
   openai: 'entityAdaptiveHybridRerank',
   gemma: 'entityAdaptiveHybridRerankGemma',
@@ -170,9 +175,10 @@ export function createUiRoutes(infrastructure: Infrastructure) {
       method: 'POST',
       requiresAuth: false,
       handler: async c => {
-        const parsed = adaInputSchema.safeParse(await c.req.json().catch(() => undefined));
+        const parsed = qwenInputSchema.safeParse(await c.req.json().catch(() => undefined));
         if (!parsed.success) return errorResponse(400, parsed.error.issues.map(i => i.message).join('; '));
         const { queryEmbedder, denseRetriever, tables } = infrastructure.qwen;
+        const minScore = parsed.data.minScore ?? infrastructure.qwen.minScore;
         const embeddingText = cleanLabel(parsed.data.query);
         if (!embeddingText) return errorResponse(400, 'No text remains after replacing underscores with spaces.');
         try {
@@ -180,13 +186,15 @@ export function createUiRoutes(infrastructure: Infrastructure) {
           const [{ dense }] = await queryEmbedder.embed([parsed.data.query], { dense: true, multiVector: false });
           if (!dense) throw new Error('Qwen3-Embedding returned no vector');
           const embeddingMs = performance.now() - startedAt;
-          const hits = filterByCompany(await denseRetriever.search(dense, parsed.data.topK), parsed.data.query);
+          const hits = filterByCompany(await denseRetriever.search(dense, parsed.data.topK), parsed.data.query)
+            .filter(hit => hit.rawDenseScore >= minScore);
           return Response.json(
             {
               query: parsed.data.query,
               embeddingText,
               vectors: tables.embeddingColumn,
               instruction: infrastructure.qwen.instruction,
+              minScore,
               embeddingMs: Math.round(embeddingMs),
               elapsedMs: Math.round(performance.now() - startedAt),
               results: hits.map(hit => ({ id: hit.id, text: hit.text, score: hit.rawDenseScore, metadata: hit.metadata })),

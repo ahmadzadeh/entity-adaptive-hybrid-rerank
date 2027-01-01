@@ -38,6 +38,8 @@ const envSchema = z.object({
   QWEN_EMBEDDING_DIMENSION: z.coerce.number().int().positive().default(1024),
   // Set to an empty string to query without the instruction.
   QWEN_QUERY_INSTRUCTION: z.string().default(QWEN_DEFAULT_QUERY_INSTRUCTION),
+  // Qwen results with a lower cosine similarity are not returned; 0 returns every result.
+  QWEN_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.6),
 
   BGE_RERANKER_URL: z.url().default('http://127.0.0.1:8001'),
   BGE_RERANKER_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
