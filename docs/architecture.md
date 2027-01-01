@@ -171,8 +171,10 @@ Measured on 43 queries (the original 18 plus 25 queries `h01`-`h25` written acro
 |---|---|---|---|---|
 | none | 0.651 | 0.812 | 0.866 | 0.818 |
 | spec-original | 0.721 | 0.856 | 0.861 | 0.843 |
-| responsibility-or-process (default) | 0.791 | 0.921 | 0.921 | 0.910 |
+| responsibility-or-process | 0.791 | 0.921 | 0.921 | 0.910 |
+| company-rule (default): the above plus "either for the company named in the request or without any company, never for another company" | 0.837 | 0.933 | 0.950 | 0.934 |
 
+- The company rule matches `filterByCompany`, which still enforces it deterministically: for `Rechnungskontakt Bosch` results are Bosch contacts or generic ones such as CFO and Sales Manager, never another company's.
 - The instruction names no language, since queries can be in any language. Naming German and English scored the same (nDCG@10 0.909).
 - The company name must stay in the query. Stripping it before embedding lowered nDCG@10 to 0.60-0.73, because it is what ranks the queried company's contacts above generic ones.
 - Business terms in the instruction leak into every query. Naming "invoices and purchase orders" fixed `Rechnungskontakt Bosch` but ranked "Purchase Order Responsible for Bosch" first for `Geschäftsführung`. The default therefore names no business terms, and a unit test enforces that.
