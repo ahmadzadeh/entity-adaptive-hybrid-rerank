@@ -1,7 +1,7 @@
 {
   "name": "entity-adaptive-hybrid-rerank",
   "version": "0.0.1",
-  "description": "Entity-adaptive hybrid reranking for short business labels: dense embeddings for every query, BM25 for name-only queries, and cross-encoder or lexical reranking when a company or certification is named, with Mastra workflows",
+  "description": "Entity-adaptive hybrid reranking for short business labels: dense embeddings for every query, BM25 for name-only queries, and cross-encoder or multi-vector reranking when a company or certification is named, with Mastra workflows",
   "private": true,
   "type": "module",
   "engines": {
