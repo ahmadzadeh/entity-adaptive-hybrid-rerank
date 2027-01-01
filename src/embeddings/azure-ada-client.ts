@@ -26,7 +26,7 @@ export class AzureAdaClient {
   constructor(private readonly options: AzureAdaClientOptions) {
     const url = new URL(options.endpoint);
     if (url.protocol !== 'https:' || url.username || url.password || url.pathname.replace(/\/+$/, '') || url.search || url.hash) {
-      throw new Error('Azure Ada endpoint must be an HTTPS resource URL without a path or query');
+      throw new Error('OpenAI embedding endpoint must be an HTTPS resource URL without a path or query');
     }
     const deployment = encodeURIComponent(options.deployment ?? 'embedding_dp1');
     this.#url = `${url.origin}/openai/deployments/${deployment}/embeddings?api-version=2023-05-15`;
@@ -42,24 +42,24 @@ export class AzureAdaClient {
       signal,
       redirect: 'error',
     });
-    if (!response.ok) throw new Error(`Azure Ada embedding request failed (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`OpenAI embedding request failed (HTTP ${response.status})`);
 
     const body = responseSchema.parse(await response.json());
     if (body.model !== ADA_MODEL) throw new Error(`embedding deployment did not return ${ADA_MODEL} embeddings`);
     const records = [...body.data].sort((a, b) => a.index - b.index);
     if (records.length !== texts.length || records.some((record, i) => record.index !== i)) {
-      throw new Error('Azure Ada returned unexpected embedding indices');
+      throw new Error('OpenAI embedding returned unexpected embedding indices');
     }
     return records.map(({ embedding }) => {
-      if (embedding.length !== ADA_DIMENSIONS) throw new Error(`Azure Ada did not return ${ADA_DIMENSIONS}-dimensional embeddings`);
+      if (embedding.length !== ADA_DIMENSIONS) throw new Error(`OpenAI embedding did not return ${ADA_DIMENSIONS}-dimensional embeddings`);
       const norm = Math.hypot(...embedding);
-      if (!Number.isFinite(norm) || norm === 0) throw new Error('Azure Ada returned a non-finite or zero embedding');
+      if (!Number.isFinite(norm) || norm === 0) throw new Error('OpenAI embedding returned a non-finite or zero embedding');
       return embedding.map(value => value / norm);
     });
   }
 }
 
-/** Ada as the workflow's dense query embedder, matching embedding_azure_ada[_cleaned]. */
+/** OpenAI embedding as the workflow's dense query embedder, matching embedding_azure_ada[_cleaned]. */
 export class AdaDenseEmbedder implements TextEmbedder {
   constructor(private readonly client: Pick<AzureAdaClient, 'embed'>, private readonly cleaned: boolean) {}
 

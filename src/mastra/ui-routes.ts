@@ -6,6 +6,7 @@ import { cleanLabel } from '../embeddings/short-label-embedder';
 import { ADA_DIMENSIONS } from '../embeddings/azure-ada-client';
 import type { Infrastructure } from '../infrastructure';
 import { RERANKER_MODEL } from '../retrieval/bge-reranker-client';
+import { filterByCompany } from '../retrieval/company-filter';
 import { workflowInputSchema } from '../workflows/schemas';
 
 const adaInputSchema = z.object({
@@ -17,8 +18,12 @@ const adaRerankInputSchema = adaInputSchema.extend({
   minRelativeScore: z.number().min(0).max(1).default(0.05),
 });
 
-const WORKFLOW_KEYS = { openai: 'entityAdaptiveHybridRerank', gemma: 'entityAdaptiveHybridRerankGemma' } as const;
-const runInputSchema = workflowInputSchema.extend({ pipeline: z.enum(['openai', 'gemma']).default('openai') });
+const WORKFLOW_KEYS = {
+  openai: 'entityAdaptiveHybridRerank',
+  gemma: 'entityAdaptiveHybridRerankGemma',
+  qwen: 'entityAdaptiveHybridRerankQwen',
+} as const;
+const runInputSchema = workflowInputSchema.extend({ pipeline: z.enum(['openai', 'gemma', 'qwen']).default('openai') });
 
 // Served from src/mastra/public, which `mastra dev` and `mastra build` copy into the server's working directory.
 const STATIC_FILES: Record<string, { file: string; type: string }> = {
@@ -126,12 +131,80 @@ export function createUiRoutes(infrastructure: Infrastructure) {
       },
     }),
 
+    // OpenAI embedding cosine with the same deterministic company filter as /search/api/qwen, for a like-for-like comparison.
+    registerApiRoute('/search/api/ada-filtered', {
+      method: 'POST',
+      requiresAuth: false,
+      handler: async c => {
+        const { embedder, retriever, cleaned } = infrastructure.adaBaseline;
+        if (!embedder) return errorResponse(503, 'OpenAI embedding is not configured. Set SIRUS_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY.');
+        const parsed = adaInputSchema.safeParse(await c.req.json().catch(() => undefined));
+        if (!parsed.success) return errorResponse(400, parsed.error.issues.map(i => i.message).join('; '));
+        const embeddingText = cleaned ? cleanLabel(parsed.data.query) : parsed.data.query;
+        if (!embeddingText) return errorResponse(400, 'No text remains after replacing underscores with spaces.');
+        try {
+          const startedAt = performance.now();
+          const [vector] = await embedder.embed([embeddingText]);
+          const embeddingMs = performance.now() - startedAt;
+          const hits = filterByCompany(await retriever.search(vector, parsed.data.topK), parsed.data.query);
+          return Response.json(
+            {
+              query: parsed.data.query,
+              embeddingText,
+              vectors: cleaned ? 'cleaned' : 'raw',
+              dimensions: ADA_DIMENSIONS,
+              embeddingMs: Math.round(embeddingMs),
+              elapsedMs: Math.round(performance.now() - startedAt),
+              results: hits.map(hit => ({ id: hit.id, text: hit.text, score: hit.rawDenseScore, metadata: hit.metadata })),
+            },
+            { headers: SECURITY_HEADERS },
+          );
+        } catch (error) {
+          return errorResponse(502, error instanceof Error ? error.message : 'OpenAI embedding search failed');
+        }
+      },
+    }),
+
+    // Qwen3-Embedding-0.6B baseline: instruction-conditioned query embedding, then the deterministic company rules.
+    registerApiRoute('/search/api/qwen', {
+      method: 'POST',
+      requiresAuth: false,
+      handler: async c => {
+        const parsed = adaInputSchema.safeParse(await c.req.json().catch(() => undefined));
+        if (!parsed.success) return errorResponse(400, parsed.error.issues.map(i => i.message).join('; '));
+        const { queryEmbedder, denseRetriever, tables } = infrastructure.qwen;
+        const embeddingText = cleanLabel(parsed.data.query);
+        if (!embeddingText) return errorResponse(400, 'No text remains after replacing underscores with spaces.');
+        try {
+          const startedAt = performance.now();
+          const [{ dense }] = await queryEmbedder.embed([parsed.data.query], { dense: true, multiVector: false });
+          if (!dense) throw new Error('Qwen3-Embedding returned no vector');
+          const embeddingMs = performance.now() - startedAt;
+          const hits = filterByCompany(await denseRetriever.search(dense, parsed.data.topK), parsed.data.query);
+          return Response.json(
+            {
+              query: parsed.data.query,
+              embeddingText,
+              vectors: tables.embeddingColumn,
+              instruction: infrastructure.qwen.instruction,
+              embeddingMs: Math.round(embeddingMs),
+              elapsedMs: Math.round(performance.now() - startedAt),
+              results: hits.map(hit => ({ id: hit.id, text: hit.text, score: hit.rawDenseScore, metadata: hit.metadata })),
+            },
+            { headers: SECURITY_HEADERS },
+          );
+        } catch (error) {
+          return errorResponse(502, error instanceof Error ? error.message : 'Qwen3-Embedding search failed');
+        }
+      },
+    }),
+
     ...[false, true].map(rerank => registerApiRoute(rerank ? '/search/api/ada-rerank' : '/search/api/ada', {
       method: 'POST',
       requiresAuth: false,
       handler: async c => {
         const { embedder, retriever, cleaned } = infrastructure.adaBaseline;
-        if (!embedder) return errorResponse(503, 'Azure Ada is not configured. Set SIRUS_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY.');
+        if (!embedder) return errorResponse(503, 'OpenAI embedding is not configured. Set SIRUS_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY.');
         const parsed = (rerank ? adaRerankInputSchema : adaInputSchema).safeParse(await c.req.json().catch(() => undefined));
         if (!parsed.success) return errorResponse(400, parsed.error.issues.map(i => i.message).join('; '));
 
@@ -169,7 +242,7 @@ export function createUiRoutes(infrastructure: Infrastructure) {
             { headers: SECURITY_HEADERS },
           );
         } catch (error) {
-          return errorResponse(502, error instanceof Error ? error.message : 'Azure Ada search failed');
+          return errorResponse(502, error instanceof Error ? error.message : 'OpenAI embedding search failed');
         }
       },
     })),

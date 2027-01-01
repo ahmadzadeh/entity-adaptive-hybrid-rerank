@@ -1,5 +1,5 @@
 // Compares the four running UI result sets on labeled and entity-probe queries:
-// Azure Ada cosine, adaptive multi-vector, adaptive cross-encoder and always-on cross-encoder.
+// OpenAI embedding cosine, adaptive multi-vector, adaptive cross-encoder and always-on cross-encoder.
 import { readFile } from 'node:fs/promises';
 import { ndcgAtK, reciprocalRank } from './metrics';
 

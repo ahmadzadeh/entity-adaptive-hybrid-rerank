@@ -53,7 +53,7 @@
               <li><button type="button" class="example" data-query="Rechnungskontakt Bosch" title="Observed: Invoice Responsible for Bosch stays #1 with relevance 0.838">Rechnungskontakt Bosch</button></li>
               <li><button type="button" class="example" data-query="Kundenbetreuer Schaeffler" title="Observed: Account Manager for Schaeffler stays #1 with relevance 0.912">Kundenbetreuer Schaeffler</button></li>
               <li><button type="button" class="example" data-query="Kundenbetreuer ZFLifetech" title="Compound, misspelled company name (stored as ZFLifetec)">Kundenbetreuer ZFLifetech</button></li>
-              <li><button type="button" class="example" data-query="Kundenbetreuer ZF Lifetec" title="Observed: ZFLifetec_Account_Manager_1 moves from Ada #11 to reranked #1">Kundenbetreuer ZF Lifetec</button></li>
+              <li><button type="button" class="example" data-query="Kundenbetreuer ZF Lifetec" title="Observed: ZFLifetec_Account_Manager_1 moves from OpenAI embedding #11 to reranked #1">Kundenbetreuer ZF Lifetec</button></li>
               <li><button type="button" class="example" data-query="Qualitätskontakt ZF Lifetec" title="Observed: ZFLifetec_Quality stays #1 with relevance 0.989">Qualitätskontakt ZF Lifetec</button></li>
               <li><button type="button" class="example" data-query="Account Manager TE Connectivity" title="Observed: TE_Account_Manager_1 stays #1 with relevance 0.828">Account Manager TE Connectivity</button></li>
             </ul>
@@ -130,6 +130,7 @@
       <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Retrieval pipelines">
         <button type="button" role="tab" id="tab-openai" data-tab="openai" aria-selected="true" focusgroupstart>OpenAI Embedding + Cross-Encoder ReRanking</button>
         <button type="button" role="tab" id="tab-gemma" data-tab="gemma" aria-selected="false">EmbeddingGemma2 + Cross-Encoder ReRanking</button>
+        <button type="button" role="tab" id="tab-qwen" data-tab="qwen" aria-selected="false">Qwen3 Business Instruction</button>
       </div>
       <!-- Cards are built by app.js from its TABS config. -->
       <div role="tabpanel" id="panel-openai" data-tab="openai" aria-labelledby="tab-openai">
@@ -137,6 +138,9 @@
       </div>
       <div role="tabpanel" id="panel-gemma" data-tab="gemma" aria-labelledby="tab-gemma" hidden="until-found">
         <div class="comparison" id="cards-gemma"></div>
+      </div>
+      <div role="tabpanel" id="panel-qwen" data-tab="qwen" aria-labelledby="tab-qwen" hidden="until-found">
+        <div class="comparison" id="cards-qwen"></div>
       </div>
     </div>
 

@@ -4,6 +4,7 @@ import { createDecisionModel } from './classification/decision-model';
 import { AdaDenseEmbedder, AzureAdaClient } from './embeddings/azure-ada-client';
 import { BgeM3Client } from './embeddings/bge-m3-client';
 import { CachingEmbedder } from './embeddings/caching-embedder';
+import { QwenEmbeddingClient } from './embeddings/qwen-client';
 import { CompositeEmbedder, formatEntityLabel, ShortLabelEmbedder } from './embeddings/short-label-embedder';
 import type { Env } from './env';
 import { contactTypeTables } from './retrieval/contact-types';
@@ -12,6 +13,9 @@ import { PgBm25Retriever } from './retrieval/bm25-retriever';
 import { PgContactTypeDenseRetriever } from './retrieval/pg-contact-type-dense-retriever';
 import { PgLexicalRetriever } from './retrieval/pg-lexical-retriever';
 import { PgMultiVectorRepository } from './retrieval/pg-multivector-repository';
+
+/** Dense vectors from Qwen/Qwen3-Embedding-0.6B. A distinct column, since the existing embedding_qwen3 columns hold another model. */
+export const QWEN_EMBEDDING_COLUMN = 'embedding_qwen3_emb06b_cleaned';
 
 export function createInfrastructure(env: Env) {
   const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
@@ -48,6 +52,24 @@ export function createInfrastructure(env: Env) {
   );
   const gemmaRetriever = new PgContactTypeDenseRetriever(pool, contactTypeTables(env.CONTACT_TYPES_TABLE, 'embedding_gemma_cleaned'));
 
+  // Qwen3-Embedding-0.6B: queries use the business instruction, documents are stored without one (scripts/embed-qwen.ts).
+  const qwenEmbedder = new QwenEmbeddingClient({
+    baseUrl: env.QWEN_EMBEDDING_URL,
+    apiKey: env.QWEN_EMBEDDING_API_KEY,
+    timeoutMs: env.QWEN_EMBEDDING_TIMEOUT_MS,
+    expectedDimension: env.QWEN_EMBEDDING_DIMENSION,
+    instruction: env.QWEN_QUERY_INSTRUCTION,
+  });
+  const qwenPlainEmbedder = new QwenEmbeddingClient({
+    baseUrl: env.QWEN_EMBEDDING_URL,
+    apiKey: env.QWEN_EMBEDDING_API_KEY,
+    timeoutMs: env.QWEN_EMBEDDING_TIMEOUT_MS,
+    expectedDimension: env.QWEN_EMBEDDING_DIMENSION,
+    instruction: '',
+  });
+  const qwenTables = contactTypeTables(env.CONTACT_TYPES_TABLE, QWEN_EMBEDDING_COLUMN);
+  const qwenRetriever = new PgContactTypeDenseRetriever(pool, qwenTables);
+
   return {
     pool,
     tables,
@@ -63,6 +85,14 @@ export function createInfrastructure(env: Env) {
       embedder: new CompositeEmbedder(gemmaEmbedder, multiVectorEmbedder, formatEntityLabel),
       denseRetriever: gemmaRetriever,
       baseline: { embedder: gemmaEmbedder, retriever: gemmaRetriever, cleaned: true, dimensions: 768 },
+    },
+    qwen: {
+      embedder: new CompositeEmbedder(qwenEmbedder, multiVectorEmbedder, formatEntityLabel),
+      denseRetriever: qwenRetriever,
+      queryEmbedder: qwenEmbedder,
+      plainEmbedder: qwenPlainEmbedder,
+      tables: qwenTables,
+      instruction: env.QWEN_QUERY_INSTRUCTION,
     },
     adaBaseline: {
       embedder: adaClient,

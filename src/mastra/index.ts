@@ -3,6 +3,7 @@ import { PinoLogger } from '@mastra/loggers';
 import { PostgresStore } from '@mastra/pg';
 import { loadEnv } from '../env';
 import { createInfrastructure } from '../infrastructure';
+import { filterByCompany } from '../retrieval/company-filter';
 import { createEntityAdaptiveHybridRerankWorkflow } from '../workflows/entity-adaptive-hybrid-rerank';
 import { createUiRoutes } from './ui-routes';
 
@@ -14,9 +15,18 @@ export const entityAdaptiveHybridRerankGemma = createEntityAdaptiveHybridRerankW
   { ...infrastructure, embedder: infrastructure.gemma.embedder, denseRetriever: infrastructure.gemma.denseRetriever },
   'entity-adaptive-hybrid-rerank-gemma',
 );
+export const entityAdaptiveHybridRerankQwen = createEntityAdaptiveHybridRerankWorkflow(
+  {
+    ...infrastructure,
+    embedder: infrastructure.qwen.embedder,
+    denseRetriever: infrastructure.qwen.denseRetriever,
+    candidateFilter: filterByCompany,
+  },
+  'entity-adaptive-hybrid-rerank-qwen',
+);
 
 export const mastra = new Mastra({
-  workflows: { entityAdaptiveHybridRerank, entityAdaptiveHybridRerankGemma },
+  workflows: { entityAdaptiveHybridRerank, entityAdaptiveHybridRerankGemma, entityAdaptiveHybridRerankQwen },
   classifiers: { queryEntityClassifier: infrastructure.classifier },
   storage: new PostgresStore({
     id: 'rag-storage',

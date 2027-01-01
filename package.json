@@ -15,10 +15,13 @@
     "test": "vitest run",
     "migrate": "node --env-file-if-exists=.env --import tsx scripts/migrate.ts",
     "embed": "node --env-file-if-exists=.env --import tsx scripts/embed-multivectors.ts",
+    "embed:qwen": "node --env-file-if-exists=.env --import tsx scripts/embed-qwen.ts",
     "bge-m3": "uv run bge-m3/server.py",
+    "qwen": "uv run qwen/server.py",
     "reranker": "uv run bge-m3/reranker.py",
     "dev:all": "concurrently --kill-others --names bge-m3,reranker,app --prefix-colors magenta,yellow,cyan \"npm:bge-m3\" \"npm:reranker\" \"npm:dev\"",
-    "eval": "node --env-file-if-exists=.env --import tsx eval/run.ts"
+    "eval": "node --env-file-if-exists=.env --import tsx eval/run.ts",
+    "eval:qwen": "node --env-file-if-exists=.env --import tsx eval/qwen-compare.ts"
   },
   "dependencies": {
     "@ai-sdk/provider": "^4.0.43",

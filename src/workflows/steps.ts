@@ -45,6 +45,8 @@ export interface RetrievalDependencies {
   bm25Retriever?: Bm25Retriever;
   /** Required only for rerankerMode 'cross-encoder'; without it that branch falls back to dense-only. */
   reranker?: CrossEncoderReranker;
+  /** Removes candidates that the query's rules exclude (e.g. contacts of another company). Applied to all candidates. */
+  candidateFilter?: <T extends { text: string }>(candidates: T[], query: string) => T[];
   logger?: IMastraLogger;
 }
 
@@ -257,7 +259,9 @@ export function createRetrievalSteps(deps: RetrievalDependencies) {
         weights,
         fallbackReasons,
         queryMultiVector: strategy === 'HYBRID' && config.rerankerMode === 'multi-vector' ? embedding.multiVector : undefined,
-        candidates: [...candidates.values()],
+        candidates: deps.candidateFilter
+          ? deps.candidateFilter([...candidates.values()], query)
+          : [...candidates.values()],
         retrievalStats: { denseHits: denseHits.length, invalidDenseScores, lexicalHits, lexicalOnly },
         timingsMs: { ...inputData.timingsMs, 'dense-retrieval': elapsed(startedAt) },
       };

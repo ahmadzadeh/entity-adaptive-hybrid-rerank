@@ -187,8 +187,9 @@ function ranks(items) {
 }
 
 const EMBEDDINGS = {
-  openai: { url: '/search/api/ada', pipeline: 'openai', label: 'Ada', model: 'azure_ada', name: 'Azure OpenAI text-embedding-ada-002' },
+  openai: { url: '/search/api/ada', filteredUrl: '/search/api/ada-filtered', pipeline: 'openai', label: 'OpenAI embedding', model: 'azure_ada', name: 'Azure OpenAI text-embedding-ada-002', cardTitle: 'OpenAI embedding cosine (no instruction)' },
   gemma: { url: '/search/api/gemma', pipeline: 'gemma', label: 'Gemma', model: 'gemma', name: 'EmbeddingGemma2 (google/embeddinggemma-2)' },
+  qwen: { url: '/search/api/qwen', pipeline: 'qwen', label: 'Qwen', model: 'qwen3_emb06b', name: 'Qwen3-Embedding-0.6B with the business instruction', cardTitle: 'Qwen3 + business instruction' },
 };
 
 const RERANKERS = {
@@ -210,6 +211,7 @@ const RERANKERS = {
 const TABS = {
   openai: { embedding: 'openai', modes: SHOW_MULTI_VECTOR ? ['cross-encoder', 'multi-vector'] : ['cross-encoder'] },
   gemma: { embedding: 'gemma', modes: ['cross-encoder'] },
+  qwen: { embedding: 'qwen', modes: [], compare: 'openai' },
 };
 
 function headerCell(label, className = '', title = '') {
@@ -236,19 +238,32 @@ function buildCard(id, { model, eyebrow, title, pipeline, columns }) {
   return { section, chips, summary, body, columns: columns.length };
 }
 
-const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, modes }]) => {
+const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, modes, compare }]) => {
   const dense = EMBEDDINGS[embedding];
   const first = RERANKERS[modes[0]];
   const baseline = buildCard(`${tab}-baseline`, {
     model: dense.model,
     eyebrow: 'Baseline · every query',
-    title: 'Embedding Only',
+    title: dense.cardTitle ?? 'Embedding Only',
     pipeline: `Ranked by ${dense.name} cosine similarity. No classification, no reranking.`,
     columns: [
       headerCell('#', 'num'),
       headerCell('Contact type'),
       headerCell(`${dense.label} cosine`, 'final-col'),
-      headerCell(`${first.short} #`, 'num', `Rank of the same contact type in the ${first.title} list`),
+      ...(first ? [headerCell(`${first.short} #`, 'num', `Rank of the same contact type in the ${first.title} list`)] : []),
+    ],
+  });
+  baseline.hasRankColumn = Boolean(first);
+  // Optional comparison card: the other embedding's plain cosine, with the same company filter.
+  const compareCard = compare && buildCard(`${tab}-compare`, {
+    model: EMBEDDINGS[compare].model,
+    eyebrow: 'Comparison · same company filter',
+    title: EMBEDDINGS[compare].cardTitle,
+    pipeline: `Ranked by ${EMBEDDINGS[compare].name} cosine similarity. No instruction, no reranking, same deterministic company filter as the ${dense.label} list.`,
+    columns: [
+      headerCell('#', 'num'),
+      headerCell('Contact type'),
+      headerCell(`${EMBEDDINGS[compare].label} cosine`, 'final-col'),
     ],
   });
   const adaptive = modes.map((mode) => {
@@ -270,8 +285,8 @@ const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, mo
     card.section.classList.add('adaptive-card');
     return { mode, ...card };
   });
-  document.querySelector(`#cards-${tab}`).append(baseline.section, ...adaptive.map((card) => card.section));
-  return [tab, { baseline, adaptive }];
+  document.querySelector(`#cards-${tab}`).append(baseline.section, ...(compareCard ? [compareCard.section] : []), ...adaptive.map((card) => card.section));
+  return [tab, { baseline, compare: compareCard, adaptive }];
 }));
 
 function renderPlaceholder(card, message, isError = false) {
@@ -293,7 +308,7 @@ function renderBaseline(card, result, otherRanks) {
       element('td', { className: 'num rank' }, String(index + 1)),
       pivotCell(item.text),
       scoreCell(item.score),
-      otherRankCell(otherRanks?.get(item.id), index));
+      ...(card.hasRankColumn ? [otherRankCell(otherRanks?.get(item.id), index)] : []));
     row.dataset.id = item.id;
     return row;
   }) : [emptyRow(card.columns, 'No results.')]));
@@ -337,9 +352,12 @@ function renderAdaptive(card, result, denseRanks, dense) {
 function renderTab(tab) {
   const state = tabState[tab];
   if (!state) return;
-  const [baselineResult, ...adaptiveResults] = state.results;
-  const { baseline, adaptive } = cards[tab];
+  const [baselineResult, ...rest] = state.results;
+  const { baseline, compare, adaptive } = cards[tab];
+  const compareResult = compare ? rest.shift() : undefined;
+  const adaptiveResults = rest;
   renderBaseline(baseline, baselineResult, adaptiveResults[0]?.results ? ranks(adaptiveResults[0].results) : undefined);
+  if (compare) renderBaseline(compare, compareResult);
   const denseRanks = baselineResult.results ? ranks(baselineResult.results) : undefined;
   adaptive.forEach((card, index) => renderAdaptive(card, adaptiveResults[index], denseRanks, EMBEDDINGS[TABS[tab].embedding]));
   if (tab !== activeTab) return;
@@ -347,7 +365,11 @@ function renderTab(tab) {
   if (routed.length) renderRouting(routed);
   routingCard.hidden = !routed.length;
   rawJson.textContent = JSON.stringify(
-    Object.fromEntries([['embeddingOnly', baselineResult], ...adaptive.map((card, index) => [card.mode, adaptiveResults[index]])]),
+    Object.fromEntries([
+      ['embeddingOnly', baselineResult],
+      ...(compare ? [['comparisonCosine', compareResult]] : []),
+      ...adaptive.map((card, index) => [card.mode, adaptiveResults[index]]),
+    ]),
     null, 2);
 }
 
@@ -376,16 +398,20 @@ let searchKey = '';
 function updateActivity() {
   const state = tabState[activeTab];
   activity.hidden = !state?.request;
-  activityPhase.textContent = TABS[activeTab].embedding === 'gemma'
+  activityPhase.textContent = TABS[activeTab]?.embedding === 'gemma'
     ? 'Searching… EmbeddingGemma2 starts a Docker container per query, so this takes several seconds.'
-    : 'Searching…';
-  const adaptive = state?.results[1];
+    : TABS[activeTab]?.embedding === 'qwen'
+      ? 'Searching… Qwen3-Embedding-0.6B runs on the local CPU service, so the first query may take longer.'
+      : 'Searching…';
+  const adaptive = state?.results[TABS[activeTab]?.compare ? 2 : 1];
   if (!state || state.request || !adaptive) return setStatus('');
   setStatus(adaptive.error ? `“${searchParams.query}”` : `“${adaptive.query}” · run ${adaptive.runId}`);
 }
 
 async function runTab(tab) {
   if (!searchParams) return;
+  // Tabs without a TABS entry (placeholders such as QWen) have no search yet.
+  if (!TABS[tab]) return updateActivity();
   const existing = tabState[tab];
   if (existing?.key === searchKey && !existing.results.some((r) => r.error)) {
     renderTab(tab);
@@ -394,10 +420,11 @@ async function runTab(tab) {
   }
   existing?.request?.abort();
   const { query, config, rerankMinRelativeScore } = searchParams;
-  const { embedding, modes } = TABS[tab];
+  const { embedding, modes, compare } = TABS[tab];
   const dense = EMBEDDINGS[embedding];
   const requests = [
     [dense.url, { query, topK: config.topK }],
+    ...(compare ? [[EMBEDDINGS[compare].filteredUrl, { query, topK: config.topK }]] : []),
     ...modes.map((mode) => ['/search/api/run', { query, pipeline: dense.pipeline, config: { ...config, rerankerMode: mode, rerankMinRelativeScore } }]),
   ];
   const state = { key: searchKey, request: new AbortController(), results: requests.map(() => ({ pending: true })) };

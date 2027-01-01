@@ -1,0 +1,20 @@
+[
+  { "id": "b01", "query": "Rechnungskontakt Bosch", "category": "company-responsibility", "relevance": { "52": 3, "58": 3, "16": 2, "17": 2, "62": 1 } },
+  { "id": "b02", "query": "Bestellverantwortlicher Bosch", "category": "multilingual", "relevance": { "58": 3, "17": 2, "52": 2, "16": 2 } },
+  { "id": "b03", "query": "accounts payable contact Bosch", "category": "multilingual", "relevance": { "52": 3, "16": 2, "58": 2, "17": 1 } },
+  { "id": "b04", "query": "procure-to-pay Bosch", "category": "related-responsibility", "relevance": { "52": 3, "58": 3, "16": 2, "17": 2 } },
+  { "id": "b05", "query": "Account Manager Bosch Rexroth", "category": "conflicting-company", "relevance": { "3": 3 } },
+  { "id": "b06", "query": "Account Manager ZF", "category": "conflicting-company", "relevance": { "7": 3, "12": 2, "57": 1 } },
+  { "id": "b07", "query": "Account Manager ZFLifetec", "category": "conflicting-company", "relevance": { "67": 3, "68": 3, "57": 1 } },
+  { "id": "b08", "query": "Invoice Responsible for Siemens", "category": "conflicting-company", "relevance": { "62": 1 } },
+  { "id": "b09", "query": "Purchase Order Responsible for Siemens", "category": "conflicting-company", "relevance": { "62": 1 } },
+  { "id": "b10", "query": "Rechnungskontakt TIFS", "category": "company-responsibility", "relevance": { "53": 3, "1": 1, "59": 1 } },
+  { "id": "b11", "query": "Lieferantenerklärung Continental", "category": "multilingual", "relevance": { "36": 3, "47": 1, "63": 1 } },
+  { "id": "b12", "query": "Qualitätsingenieur Johnson Electric", "category": "multilingual", "relevance": { "60": 3 } },
+  { "id": "b13", "query": "Vertriebsleiter", "category": "generic", "relevance": { "62": 3, "57": 2 } },
+  { "id": "b14", "query": "Geschäftsführung", "category": "generic", "relevance": { "22": 2, "49": 3, "23": 1 } },
+  { "id": "b15", "query": "Finanzverantwortlicher", "category": "generic", "relevance": { "23": 3, "44": 3 } },
+  { "id": "b16", "query": "Cybersecurity Notfallkontakt", "category": "generic", "relevance": { "51": 3 } },
+  { "id": "b17", "query": "CO2 Fußabdruck Ansprechpartner", "category": "generic", "relevance": { "28": 3 } },
+  { "id": "b18", "query": "Contact Person for Logistics", "category": "ambiguous", "relevance": { "30": 3, "13": 2, "69": 2, "45": 2 } }
+]

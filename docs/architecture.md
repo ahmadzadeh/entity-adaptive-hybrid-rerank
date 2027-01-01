@@ -4,7 +4,7 @@ Entity-adaptive hybrid reranking for short multilingual business texts. The work
 
 The corpus is the existing `contact_types` table owned by `Embedding/gemma4/contact_search` (database `embeddings`, container `pgvector-pgvector-1`). This project only adds data to it and never rewrites names, occurrences or stored vectors.
 
-- **Dense vectors are reused.** Retrieval reads the stored `embedding_<DENSE_MODEL>[_cleaned]` column; the default is `embedding_azure_ada_cleaned` (1536 dims), with queries embedded through Azure Ada. `DENSE_MODEL=qwen3` (or another short-label model) restores the earlier local-model setup.
+- **Dense vectors are reused.** Retrieval reads the stored `embedding_<DENSE_MODEL>[_cleaned]` column; the default is `embedding_azure_ada_cleaned` (1536 dims), with queries embedded through the OpenAI embedding model. `DENSE_MODEL=qwen3` (or another short-label model) restores the earlier local-model setup.
   - Queries are embedded with the same offline `short-label-embeddings:<model>` image that `contact_search` uses, including its `clean_label` step for cleaned columns.
 - **Multi-vectors are new.** No ColBERT data existed, so BGE-M3 token vectors are computed once into `contact_types_multivectors`.
 
@@ -46,7 +46,7 @@ The entity score is used only for routing. It never filters documents.
 
 ### Entity names
 
-- Multi-vector and cross-encoder input goes through `formatEntityLabel`: underscores become spaces and a leading acronym is split from a capitalized word (`ZFLifetec_Account_Manager_1` becomes `ZF Lifetec Account Manager 1`). Mixed-case words such as `RnD` stay intact. Dense input keeps `cleanLabel`, because the stored Ada vectors were built with it.
+- Multi-vector and cross-encoder input goes through `formatEntityLabel`: underscores become spaces and a leading acronym is split from a capitalized word (`ZFLifetec_Account_Manager_1` becomes `ZF Lifetec Account Manager 1`). Mixed-case words such as `RnD` stay intact. Dense input keeps `cleanLabel`, because the stored OpenAI embedding vectors were built with it.
 - BGE-M3 token vectors exclude the trailing `</s>` token. Unlike FlagEmbedding, which keeps it, this stops one shared vector from matching every document and diluting short tokens such as `TE` or `ZF` in MaxSim.
 - Lexical recall (on by default for HYBRID) combines whole-token full-text search over normalized names, so `TE` does not match inside `Technical`, with `pg_trgm` `word_similarity` (threshold 0.6) for tokens of 4 or more characters. The fuzzy match catches spelling variants such as `ZFLifetech` for `ZFLifetec`. Without `pg_trgm`, only full-text search is used.
 
@@ -55,7 +55,7 @@ The entity score is used only for routing. It never filters documents.
 - Only the dense head (`max(topK, 30)` candidates) and every lexical match are reranked, because cross-encoder inference runs once per pair. Candidates outside that set are not ranked in this branch.
 - Sigmoid scores are not on the cosine scale and are often tiny (0.02 against 0.002). With `fixed-range` normalization they are divided by the top score instead. `min-max` and `identity` behave as for the other signals.
 - `rerankMinRelativeScore` drops candidates scoring below that fraction of the top cross-encoder score; the best candidate always stays. The default 0.05 comes from the labeled entity queries, where other companies' labels mostly scored below 5% of the top score.
-- `LEXICAL_ONLY` (step `bm25-ranking`) skips Ada, multi-vectors and the cross-encoder. It ranks contact type names with Okapi BM25 (MiniSearch, k1 1.2, b 0.75, BM25+ delta 0) over `formatEntityLabel` tokens, ignores legal forms such as AG or GmbH, and returns only names containing every query token when any exist. `finalScore` is BM25 divided by the top BM25 score. If no name matches, the step falls back to dense-only ranking with `bm25-no-match`.
+- `LEXICAL_ONLY` (step `bm25-ranking`) skips the OpenAI embedding, multi-vectors and the cross-encoder. It ranks contact type names with Okapi BM25 (MiniSearch, k1 1.2, b 0.75, BM25+ delta 0) over `formatEntityLabel` tokens, ignores legal forms such as AG or GmbH, and returns only names containing every query token when any exist. `finalScore` is BM25 divided by the top BM25 score. If no name matches, the step falls back to dense-only ranking with `bm25-no-match`.
 
 ## Modules
 
@@ -114,7 +114,7 @@ Infrastructure settings come from environment variables; see [.env.example](../.
 - Query latency: each dense query embedding starts a `docker run` that loads the model, about 7.5 s cold on this machine for qwen3. This is the same approach `contact_search` uses. For production, serve the dense model behind a long-running HTTP endpoint, the same way BGE-M3 is served.
 - Run `npm run dev` to start the self-hosted Mastra server and Studio.
   - The search UI is at `http://localhost:4111/search`. It is served from [src/mastra/public](../src/mastra/public) by custom server routes ([ui-routes.ts](../src/mastra/ui-routes.ts)) and uses `contact_search`'s stylesheet.
-  - For each run, the UI shows a collapsible routing card (entity score, the decision model's answers, and weights) and two pipeline tabs. Each tab has an "Embedding Only" baseline card and an adaptive card, built from the `TABS` config in [app.js](../src/mastra/public/app.js):
+  - For each run, the UI shows a collapsible routing card (entity score, the decision model's answers, and weights) and two pipeline tabs. Each tab has an "Embedding Only" baseline card and an adaptive card (the Qwen3 Business Instruction tab shows only the baseline and the OpenAI embedding comparison card), built from the `TABS` config in [app.js](../src/mastra/public/app.js). The "Qwen3 Business Instruction" tab runs `entityAdaptiveHybridRerankQwen` (`/search/api/qwen` for the baseline). It uses Qwen3-Embedding-0.6B over `embedding_qwen3_emb06b_cleaned`, with the business instruction applied to queries only, and a deterministic company filter (`filterByCompany`) that excludes contacts of other companies before reranking. The reranked variant of this approach is measured by `npm run eval:qwen`.
     - **OpenAI Embedding + Cross-Encoder ReRanking:** `/search/api/ada` and `/search/api/run` with `rerankerMode` `cross-encoder`. Setting `SHOW_MULTI_VECTOR` adds the BGE-M3 multi-vector card here.
     - **EmbeddingGemma2 + Cross-Encoder ReRanking:** `/search/api/gemma` and `/search/api/run` with `pipeline: 'gemma'`, which runs the `entityAdaptiveHybridRerankGemma` workflow. It is the same workflow, but dense retrieval embeds the query with `short-label-embeddings:gemma` (google/embeddinggemma-2) and searches `embedding_gemma_cleaned` (768-d). A `CachingEmbedder` shares one embedding between the tab's two requests, because each query starts the model in a short-lived Docker container (several seconds).
     - A tab searches only when it is opened, and keeps its results until the search inputs change. Tabs are selected by click, Enter or Space rather than on focus, since opening one starts a search. The selected tab is kept in the URL as `tab`.
@@ -125,7 +125,7 @@ Infrastructure settings come from environment variables; see [.env.example](../.
 
 ## Testing and evaluation
 
-### Ada cross-encoder comparison
+### OpenAI embedding cross-encoder comparison
 
 Run `npm run reranker` to start [bge-m3/reranker.py](../bge-m3/reranker.py) on `127.0.0.1:8001`.
 It downloads `BAAI/bge-reranker-v2-m3` (568M parameters, about 2.27 GB of weights) on first start,
@@ -134,13 +134,13 @@ then runs on CPU without a new container. This is a separate model from the BGE-
 and `RERANKER_THREADS` configure the Python process (defaults 8001 and 4).
 
 `POST /search/api/ada` remains plain cosine retrieval. `POST /search/api/ada-rerank` accepts the
-same `{query, topK}` input plus optional `minRelativeScore` (0-1, default 0.05), and independently embeds with the same Ada model and searches the same
+same `{query, topK}` input plus optional `minRelativeScore` (0-1, default 0.05), and independently embeds with the same OpenAI embedding model and searches the same
 stored column. It retrieves `max(20, topK)` candidates, formats query and labels with `formatEntityLabel` for
 cross-encoder input, drops results scoring below `minRelativeScore` × the top score, and sorts only by
-cross-encoder score. Ties preserve Ada order. The cutoff is relative because absolute sigmoid scores are
+cross-encoder score. Ties preserve OpenAI embedding order. The cutoff is relative because absolute sigmoid scores are
 not calibrated: correct top results scored as low as 0.02 for some phrasings. The top result is always kept.
 The UI slider applies on the next search to both cross-encoder columns and is preserved as `rerankMinRelative`
-in the URL; 0 disables filtering. It does not affect vanilla Ada or adaptive multi-vector, nor reduce inference cost.
+in the URL; 0 disables filtering. It does not affect vanilla OpenAI embedding or adaptive multi-vector, nor reduce inference cost.
 This endpoint is the always-on baseline: it reranks every query, including domain-term queries that the adaptive
 workflow keeps on dense similarity.
 Returned results include original `adaScore` and `adaRank`; the response includes the actual

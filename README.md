@@ -25,6 +25,7 @@ See [docs/architecture.md](docs/architecture.md) for the workflow, scoring formu
 | Query classification | Microsoft-Decision-1.1 (`DECISION_MODEL_ID`) | AI gateway, `{LLM_BASE_URL}/v1/systemone` |
 | Dense embeddings (default tab) | Azure OpenAI `text-embedding-ada-002` (1536-d) | Azure OpenAI |
 | Dense embeddings (Gemma tab) | `google/embeddinggemma-2` (768-d) | `short-label-embeddings:gemma` Docker image, one `docker run` per query |
+| Dense embeddings (Qwen3 Business Instruction tab) | `Qwen/Qwen3-Embedding-0.6B` (1024-d), query instruction from `QWEN_QUERY_INSTRUCTION` | Local Python process, `uv run qwen/server.py`, port 8002; vectors in `embedding_qwen3_emb06b_cleaned` (`npm run embed:qwen`) |
 | Cross-encoder reranker | `BAAI/bge-reranker-v2-m3` (about 2.3 GB) | Local Python process, `npm run reranker`, port 8001 |
 | Multi-vector reranker | `BAAI/bge-m3` ColBERT token vectors (about 2.3 GB) | Local Python process, `npm run bge-m3`, port 8000 |
 | Name-only ranking | Okapi BM25 via [MiniSearch](https://github.com/lucaong/minisearch) | In process |
@@ -38,7 +39,7 @@ Both Python models run on CPU and are downloaded from Hugging Face on first star
 - [uv](https://docs.astral.sh/uv/) for the Python model servers. It installs Python 3.11–3.13, CPU-only PyTorch and `transformers` from the inline script metadata, so no manual `pip install` is needed.
 - PostgreSQL with `pgvector`, containing the `contact_types` table and its stored dense vectors from `Embedding/gemma4/contact_search` (`embedding_azure_ada_cleaned`, `embedding_gemma_cleaned`). This project reuses that table and does not load the corpus itself.
 - Docker with the `short-label-embeddings:gemma` image, only for the EmbeddingGemma2 tab (or for `DENSE_MODEL` values other than `azure_ada`). The image is built by `Embedding/gemma4`.
-- Access to Azure OpenAI (Ada) and the AI gateway for the decision model.
+- Access to Azure OpenAI (embeddings) and the AI gateway for the decision model.
 - About 5 GB of free disk space for the two Hugging Face models.
 
 ## Setup
@@ -60,7 +61,7 @@ Both Python models run on CPU and are downloaded from Hugging Face on first star
    | Variable | Purpose |
    | --- | --- |
    | `DATABASE_URL` | Postgres database that holds `contact_types` |
-   | `SIRUS_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` | Azure OpenAI Ada embeddings |
+   | `SIRUS_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` | OpenAI embeddings |
    | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_API_KEY_HEADER` | AI gateway for the decision model |
    | `BGE_M3_URL`, `BGE_RERANKER_URL` | Local model servers (defaults match the npm scripts) |
 
