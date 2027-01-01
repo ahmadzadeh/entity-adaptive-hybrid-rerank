@@ -87,7 +87,7 @@ export function createInfrastructure(env: Env) {
       baseline: { embedder: gemmaEmbedder, retriever: gemmaRetriever, cleaned: true, dimensions: 768 },
     },
     qwen: {
-      embedder: new CompositeEmbedder(qwenEmbedder, multiVectorEmbedder, formatEntityLabel),
+      embedder: qwenEmbedder,
       denseRetriever: qwenRetriever,
       queryEmbedder: qwenEmbedder,
       plainEmbedder: qwenPlainEmbedder,

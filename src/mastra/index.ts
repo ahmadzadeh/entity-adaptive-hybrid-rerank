@@ -5,6 +5,7 @@ import { loadEnv } from '../env';
 import { createInfrastructure } from '../infrastructure';
 import { filterByCompany } from '../retrieval/company-filter';
 import { createEntityAdaptiveHybridRerankWorkflow } from '../workflows/entity-adaptive-hybrid-rerank';
+import { createInstructionDenseWorkflow } from '../workflows/instruction-dense';
 import { createUiRoutes } from './ui-routes';
 
 const env = loadEnv();
@@ -15,18 +16,18 @@ export const entityAdaptiveHybridRerankGemma = createEntityAdaptiveHybridRerankW
   { ...infrastructure, embedder: infrastructure.gemma.embedder, denseRetriever: infrastructure.gemma.denseRetriever },
   'entity-adaptive-hybrid-rerank-gemma',
 );
-export const entityAdaptiveHybridRerankQwen = createEntityAdaptiveHybridRerankWorkflow(
+export const instructionDenseQwen = createInstructionDenseWorkflow(
   {
     ...infrastructure,
     embedder: infrastructure.qwen.embedder,
     denseRetriever: infrastructure.qwen.denseRetriever,
     candidateFilter: filterByCompany,
   },
-  'entity-adaptive-hybrid-rerank-qwen',
+  'instruction-dense-qwen',
 );
 
 export const mastra = new Mastra({
-  workflows: { entityAdaptiveHybridRerank, entityAdaptiveHybridRerankGemma, entityAdaptiveHybridRerankQwen },
+  workflows: { entityAdaptiveHybridRerank, entityAdaptiveHybridRerankGemma, instructionDenseQwen },
   classifiers: { queryEntityClassifier: infrastructure.classifier },
   storage: new PostgresStore({
     id: 'rag-storage',

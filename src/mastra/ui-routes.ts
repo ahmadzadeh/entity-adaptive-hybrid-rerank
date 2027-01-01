@@ -21,7 +21,7 @@ const adaRerankInputSchema = adaInputSchema.extend({
 const WORKFLOW_KEYS = {
   openai: 'entityAdaptiveHybridRerank',
   gemma: 'entityAdaptiveHybridRerankGemma',
-  qwen: 'entityAdaptiveHybridRerankQwen',
+  qwen: 'instructionDenseQwen',
 } as const;
 const runInputSchema = workflowInputSchema.extend({ pipeline: z.enum(['openai', 'gemma', 'qwen']).default('openai') });
 
