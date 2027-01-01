@@ -1,0 +1,38 @@
+# Dependencies and build output (recreated by `npm install`, `npm run dev`/`build`)
+node_modules/
+dist/
+.mastra/
+
+# Local settings; copy .env.example to .env
+.env
+.env.*
+!.env.example
+
+# Evaluation reports
+eval/results/
+
+# Model weights and caches. Models are downloaded on first run (Hugging Face cache, Docker images),
+# never stored in the repo; these rules only guard against copies landing here by accident.
+models/
+hf_cache/
+.cache/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.ckpt
+
+# Python (bge-m3/*.py run through `uv run`)
+__pycache__/
+*.pyc
+.venv/
+
+# Editors and OS
+.idea/
+.vscode/
+.cursor/
+.claude/
+.DS_Store
+*.log

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <script src="/search/theme.js"></script>
+  <title>Entity-adaptive hybrid rerank · contact type search</title>
+  <link rel="stylesheet" href="/search/app.css">
+  <script type="module" src="/search/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Mastra workflow · entity-adaptive hybrid rerank</p>
+        <h1>Contact type search</h1>
+      </div>
+      <button type="button" id="theme-toggle" class="theme-toggle">
+        <span class="when-light">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <span class="visually-hidden">Switch to dark theme</span>
+        </span>
+        <span class="when-dark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span class="visually-hidden">Switch to light theme</span>
+        </span>
+      </button>
+    </header>
+
+    <search class="panel">
+      <form id="search-form" class="query" action="/search" method="get">
+        <div class="field query-field">
+          <div class="query-row">
+            <div class="field query-custom">
+              <label for="query">Search text</label>
+              <div class="combobox">
+                <input id="query" name="q" type="search" maxlength="1000" autocomplete="off" spellcheck="false"
+                  placeholder="e.g. Kundenbetreuer ZF Lifetec" aria-describedby="query-hint"
+                  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+                <ul id="suggestions" class="suggestions" role="listbox" aria-label="Contact types" hidden></ul>
+              </div>
+              <span id="suggestion-count" class="visually-hidden" aria-live="polite"></span>
+            </div>
+            <button type="submit" class="primary">Search</button>
+          </div>
+          <span id="query-hint" class="hint">Type any text in any language, or pick an existing contact type from the suggestions (↑/↓, Enter). Click a result to search for it.</span>
+          <div class="examples" role="group" aria-labelledby="examples-label">
+            <span id="examples-label" class="examples-label">Try:</span>
+            <ul class="example-list" id="examples">
+              <li><button type="button" class="example" data-query="Account Manager TE" title="Short company acronym">Account Manager TE</button></li>
+              <li><button type="button" class="example" data-query="Kundenbetreuer ZFLifetech" title="Compound, misspelled company name (stored as ZFLifetec)">Kundenbetreuer ZFLifetech</button></li>
+              <li><button type="button" class="example" data-query="Kundenbetreuer ZF Lifetec" title="Observed: ZFLifetec_Account_Manager_1 moves from Ada #11 to reranked #1">Kundenbetreuer ZF Lifetec</button></li>
+              <li><button type="button" class="example" data-query="Account Manager TE Connectivity" title="Observed: TE_Account_Manager_1 stays #1 with relevance 0.828">Account Manager TE Connectivity</button></li>
+              <li><button type="button" class="example" data-query="Qualitätskontakt ZF Lifetec" title="Observed: ZFLifetec_Quality stays #1 with relevance 0.989">Qualitätskontakt ZF Lifetec</button></li>
+              <li><button type="button" class="example" data-query="EDI Ansprechpartner Vitesco" title="Observed: EDI Responsible - Vitesco Technologies stays #1 with relevance 0.969">EDI Ansprechpartner Vitesco</button></li>
+              <li><button type="button" class="example" data-query="Rechnungskontakt Bosch" title="Observed: Invoice Responsible for Bosch stays #1 with relevance 0.838">Rechnungskontakt Bosch</button></li>
+              <li><button type="button" class="example" data-query="Kundenbetreuer Schaeffler" title="Observed: Account Manager for Schaeffler stays #1 with relevance 0.912">Kundenbetreuer Schaeffler</button></li>
+            </ul>
+          </div>
+        </div>
+
+        <fieldset class="filters">
+          <legend class="visually-hidden">Retrieval settings</legend>
+          <fieldset class="field segmented-field">
+            <legend class="label">Show top</legend>
+            <div class="segmented">
+              <input type="radio" id="topk-5" name="topK" value="5"><label for="topk-5">5</label>
+              <input type="radio" id="topk-10" name="topK" value="10" checked><label for="topk-10">10</label>
+              <input type="radio" id="topk-20" name="topK" value="20"><label for="topk-20">20</label>
+              <input type="radio" id="topk-50" name="topK" value="50"><label for="topk-50">50</label>
+            </div>
+          </fieldset>
+          <fieldset class="field segmented-field">
+            <legend class="label">Score normalization</legend>
+            <div class="segmented">
+              <input type="radio" id="norm-fixed" name="normalization" value="fixed-range" checked><label for="norm-fixed">Fixed</label>
+              <input type="radio" id="norm-minmax" name="normalization" value="min-max"><label for="norm-minmax">Min-max</label>
+              <input type="radio" id="norm-identity" name="normalization" value="identity"><label for="norm-identity">Identity</label>
+            </div>
+          </fieldset>
+          <div class="field threshold-field">
+            <div class="threshold-label">
+              <label for="entity-threshold">Entity threshold</label>
+              <output id="entity-threshold-value" for="entity-threshold">0.50</output>
+            </div>
+            <input type="range" id="entity-threshold" name="entityThreshold" min="0" max="1" step="0.01" value="0.5" aria-describedby="entity-threshold-hint">
+            <span id="entity-threshold-hint" class="hint">Reranking runs when the company or certification score is at or above this value; domain terms stay on dense similarity.</span>
+          </div>
+          <div class="field threshold-field">
+            <div class="threshold-label">
+              <label for="max-weight">Max rerank weight</label>
+              <output id="max-weight-value" for="max-weight">0.75</output>
+            </div>
+            <input type="range" id="max-weight" name="maxMultiVectorWeight" min="0" max="1" step="0.01" value="0.75" aria-describedby="max-weight-hint">
+            <span id="max-weight-hint" class="hint">Multi-vector or cross-encoder weight = this value × entity score.</span>
+          </div>
+          <div class="field threshold-field">
+            <div class="threshold-label">
+              <label for="rerank-min-relative">Reranker cutoff (× top score)</label>
+              <output id="rerank-min-relative-value" for="rerank-min-relative">0.05</output>
+            </div>
+            <input type="range" id="rerank-min-relative" name="rerankMinRelative" min="0" max="1" step="0.05" value="0.05" aria-describedby="rerank-min-relative-hint">
+            <span id="rerank-min-relative-hint" class="hint">Hides results scoring below this fraction of the top cross-encoder score in the Embedding + Reranking list. 0.05 drops most other companies' labels; 0 shows all; the top result always stays.</span>
+          </div>
+        </fieldset>
+      </form>
+    </search>
+
+    <div id="search-activity" class="search-activity" hidden>
+      <div class="activity-heading">
+        <span class="activity-spinner" aria-hidden="true"></span>
+        <span id="activity-phase">Searching…</span>
+        <span id="activity-count" aria-hidden="true"></span>
+      </div>
+    </div>
+    <p id="status" role="status"></p>
+
+    <section id="routing-card" class="model card routing-card" aria-labelledby="routing-heading" hidden>
+      <details>
+        <summary class="model-header">
+          <span id="routing-heading" class="routing-title">Routing</span>
+          <span class="chips" id="routing-chips"></span>
+        </summary>
+        <div class="card-body routing" id="routing"></div>
+      </details>
+    </section>
+
+    <div id="comparison" class="tabs" hidden>
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Retrieval pipelines">
+        <button type="button" role="tab" id="tab-openai" data-tab="openai" aria-selected="true" focusgroupstart>OpenAI Embedding + Cross-Encoder ReRanking</button>
+        <button type="button" role="tab" id="tab-gemma" data-tab="gemma" aria-selected="false">EmbeddingGemma2 + Cross-Encoder ReRanking</button>
+        <button type="button" role="tab" id="tab-lexical" data-tab="lexical" aria-selected="false">OpenAI + Lexical Ranking</button>
+      </div>
+      <!-- Cards are built by app.js from its TABS config. -->
+      <div role="tabpanel" id="panel-openai" data-tab="openai" aria-labelledby="tab-openai">
+        <div class="comparison" id="cards-openai"></div>
+      </div>
+      <div role="tabpanel" id="panel-gemma" data-tab="gemma" aria-labelledby="tab-gemma" hidden="until-found">
+        <div class="comparison" id="cards-gemma"></div>
+      </div>
+      <div role="tabpanel" id="panel-lexical" data-tab="lexical" aria-labelledby="tab-lexical" hidden="until-found">
+        <div class="comparison" id="cards-lexical"></div>
+      </div>
+    </div>
+
+    <details id="raw" class="raw" hidden>
+      <summary>Raw responses (JSON)</summary>
+      <pre id="raw-json"></pre>
+    </details>
+  </main>
+</body>
+</html>
