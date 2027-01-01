@@ -13,7 +13,6 @@ import { PgBm25Retriever } from './retrieval/bm25-retriever';
 import { PgContactTypeDenseRetriever } from './retrieval/pg-contact-type-dense-retriever';
 import { PgLexicalRetriever } from './retrieval/pg-lexical-retriever';
 import { PgMultiVectorRepository } from './retrieval/pg-multivector-repository';
-import { QwenRerankerClient } from './retrieval/qwen-reranker-client';
 
 /** Dense vectors from Qwen/Qwen3-Embedding-0.6B. A distinct column, since the existing embedding_qwen3 columns hold another model. */
 export const QWEN_EMBEDDING_COLUMN = 'embedding_qwen3_emb06b_cleaned';
@@ -94,16 +93,6 @@ export function createInfrastructure(env: Env) {
       plainEmbedder: qwenPlainEmbedder,
       tables: qwenTables,
       instruction: env.QWEN_QUERY_INSTRUCTION,
-      reranker: new QwenRerankerClient({
-        baseUrl: env.QWEN_RERANKER_URL,
-        timeoutMs: env.QWEN_RERANKER_TIMEOUT_MS,
-        instruction: env.QWEN_RERANKER_INSTRUCTION,
-        companyNeutral: true,
-        processContext: true,
-      }),
-      rerankInstruction: env.QWEN_RERANKER_INSTRUCTION,
-      rerankMinScore: env.QWEN_RERANKER_MIN_SCORE,
-      rerankCandidates: env.QWEN_RERANK_CANDIDATES,
     },
     adaBaseline: {
       embedder: adaClient,
