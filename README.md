@@ -101,6 +101,7 @@ In the UI, each tab compares an **Embedding Only** baseline with the adaptive re
 npm run typecheck
 npm test          # unit and workflow tests with in-memory fakes
 npm run eval      # compares ranking strategies on eval/fixtures/queries.json (--sweep tunes parameters)
+npm run eval:qwen-instructions   # compares Qwen3 query instructions (needs Postgres and the Qwen service only)
 ```
 
 Setting `TEST_DATABASE_URL` also runs the Postgres adapter tests in a throwaway schema.

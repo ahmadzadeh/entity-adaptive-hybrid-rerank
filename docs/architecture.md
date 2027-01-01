@@ -160,3 +160,20 @@ without silently substituting vanilla results. No database changes or re-embeddi
   - RRF exists only in [eval/strategies.ts](../eval/strategies.ts).
   - `--sweep` searches over threshold × weight × candidate count × normalization.
   - [eval/fixtures/queries.json](../eval/fixtures/queries.json) holds 25 English and German queries labeled with real `contact_types` ids. The labels are a hand-made starting point; review and extend them before choosing production parameters.
+
+### Qwen3 query instruction
+
+`npm run eval:qwen-instructions` embeds every query in [qwen-business-queries.json](../eval/fixtures/qwen-business-queries.json) once per instruction in [qwen-instructions.json](../eval/fixtures/qwen-instructions.json), plus the configured `QWEN_QUERY_INSTRUCTION`. It ranks by dense similarity over `embedding_qwen3_emb06b_cleaned` with the same `filterByCompany` for every instruction, so only the instruction differs. `--show b01,h22` prints the top results for chosen queries.
+
+Measured on 43 queries (the original 18 plus 25 queries `h01`-`h25` written across all 72 contact types):
+
+| Instruction | Top-1 | Recall@5 | MRR | nDCG@10 |
+|---|---|---|---|---|
+| none | 0.651 | 0.812 | 0.866 | 0.818 |
+| spec-original | 0.721 | 0.856 | 0.861 | 0.843 |
+| responsibility-or-process (default) | 0.791 | 0.898 | 0.928 | 0.909 |
+
+- The company name must stay in the query. Stripping it before embedding lowered nDCG@10 to 0.60-0.73, because it is what ranks the queried company's contacts above generic ones.
+- Business terms in the instruction leak into every query. Naming "invoices and purchase orders" fixed `Rechnungskontakt Bosch` but ranked "Purchase Order Responsible for Bosch" first for `Geschäftsführung`. The default therefore names no business terms, and a unit test enforces that.
+- With only seven Bosch contacts, every Bosch contact outranks generic ones for a Bosch query. The instruction can order them, not remove them: for `Rechnungskontakt Bosch` the logistics quality contact is now last of the seven, and still first for `Lieferqualität Bosch`.
+- The instruction was chosen on these 43 queries, so there is no untouched test set, and the `h` labels are hand-made. Review them and add queries before relying on the margins.

@@ -11,9 +11,11 @@ describe('formatQwenQuery', () => {
     );
   });
 
-  it('defaults to the business instruction, which contains no few-shot examples', () => {
-    expect(QWEN_DEFAULT_QUERY_INSTRUCTION).toContain('business functions and processes');
+  it('defaults to a business-function instruction without few-shot examples or specific business terms', () => {
+    expect(QWEN_DEFAULT_QUERY_INSTRUCTION).toContain('business function');
+    expect(QWEN_DEFAULT_QUERY_INSTRUCTION).toContain('business process');
     expect(QWEN_DEFAULT_QUERY_INSTRUCTION).not.toMatch(/Examples?:|Relevant:/);
+    expect(QWEN_DEFAULT_QUERY_INSTRUCTION).not.toMatch(/invoice|purchase order/i);
   });
 });
 

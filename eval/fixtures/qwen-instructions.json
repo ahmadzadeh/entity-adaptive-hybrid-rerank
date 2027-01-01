@@ -1,0 +1,8 @@
+{
+  "none": "",
+  "spec-original": "Retrieve multilingual business contact types based on related business functions and processes rather than linguistic similarity, prioritizing contacts associated with the company specified in the query, allowing generic contacts without a company association, and excluding contacts associated with other companies.",
+  "role-short": "Given a request for a business contact, retrieve the contact role responsible for the requested business function",
+  "role-or-process": "Given a German or English request for a business contact, retrieve contact roles responsible for the requested business function or for the same business process",
+  "process-named-p2p": "Given a German or English request for a business contact, retrieve contact roles responsible for the same business process, such as procure-to-pay (invoices, purchase orders), quality, logistics, sales, finance or management",
+  "responsibility-or-process": "Given a German or English request for a business contact, retrieve contact roles whose responsibility matches the requested business function or belongs to the same business process"
+}
