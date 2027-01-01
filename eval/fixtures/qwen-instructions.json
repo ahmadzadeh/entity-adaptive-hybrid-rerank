@@ -5,5 +5,6 @@
   "role-or-process": "Given a request for a business contact, retrieve contact roles responsible for the requested business function or for the same business process",
   "process-named-p2p": "Given a request for a business contact, retrieve contact roles responsible for the same business process, such as procure-to-pay (invoices, purchase orders), quality, logistics, sales, finance or management",
   "responsibility-or-process": "Given a request for a business contact, retrieve contact roles whose responsibility matches the requested business function or belongs to the same business process",
-  "company-rule (default)": "Given a request for a business contact, retrieve contact roles whose responsibility matches the requested business function or belongs to the same business process, either for the company named in the request or without any company, never for another company"
+  "company-rule": "Given a request for a business contact, retrieve contact roles whose responsibility matches the requested business function or belongs to the same business process, either for the company named in the request or without any company, never for another company",
+  "business-relation (default)": "Given a request for a business contact, retrieve contact roles related by business function or business process rather than by similar wording, either for the company named in the request or without any company, never for another company"
 }

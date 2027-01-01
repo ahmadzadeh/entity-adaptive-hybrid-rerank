@@ -172,7 +172,8 @@ Measured on 43 queries (the original 18 plus 25 queries `h01`-`h25` written acro
 | none | 0.651 | 0.812 | 0.866 | 0.818 |
 | spec-original | 0.721 | 0.856 | 0.861 | 0.843 |
 | responsibility-or-process | 0.791 | 0.921 | 0.921 | 0.910 |
-| company-rule (default): the above plus "either for the company named in the request or without any company, never for another company" | 0.837 | 0.933 | 0.950 | 0.934 |
+| company-rule: the above plus "either for the company named in the request or without any company, never for another company" | 0.837 | 0.933 | 0.950 | 0.934 |
+| business-relation (default): "related by business function or business process rather than by similar wording", plus the company rule | 0.907 | 0.921 | 0.954 | 0.942 |
 
 - The company rule matches `filterByCompany`, which still enforces it deterministically: for `Rechnungskontakt Bosch` results are Bosch contacts or generic ones such as CFO and Sales Manager, never another company's.
 - The instruction names no language, since queries can be in any language. Naming German and English scored the same (nDCG@10 0.909).
