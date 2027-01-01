@@ -1,0 +1,22 @@
+{
+  "with company": {
+    "instruction": "Given a request for a business contact, judge whether the contact role is responsible for the requested business function or for the same business process",
+    "companyNeutral": false,
+    "processContext": false
+  },
+  "company-neutral": {
+    "instruction": "Given a request for a business contact, judge whether the contact role is responsible for the requested business function or for the same business process",
+    "companyNeutral": true,
+    "processContext": false
+  },
+  "company-neutral + process": {
+    "instruction": "Given a request for a business contact, judge whether the contact role is responsible for the requested business function or for the same business process",
+    "companyNeutral": true,
+    "processContext": true
+  },
+  "function-only, company-neutral + process": {
+    "instruction": "Given a request for a business contact, judge whether the contact role is responsible for the requested business function",
+    "companyNeutral": true,
+    "processContext": true
+  }
+}

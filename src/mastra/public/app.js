@@ -187,9 +187,14 @@ function ranks(items) {
 }
 
 const EMBEDDINGS = {
-  openai: { url: '/search/api/ada', filteredUrl: '/search/api/ada-filtered', pipeline: 'openai', label: 'OpenAI embedding', model: 'azure_ada', name: 'Azure OpenAI text-embedding-ada-002', cardTitle: 'OpenAI embedding cosine (no instruction)' },
+  openai: { url: '/search/api/ada', pipeline: 'openai', label: 'OpenAI embedding', model: 'azure_ada', name: 'Azure OpenAI text-embedding-ada-002' },
   gemma: { url: '/search/api/gemma', pipeline: 'gemma', label: 'Gemma', model: 'gemma', name: 'EmbeddingGemma2 (google/embeddinggemma-2)' },
-  qwen: { url: '/search/api/qwen', pipeline: 'qwen', label: 'Qwen', model: 'qwen3_emb06b', name: 'Qwen3-Embedding-0.6B with the business instruction', cardTitle: 'Qwen3 + business instruction' },
+  qwen: { url: '/search/api/qwen', pipeline: 'qwen', label: 'Qwen', model: 'qwen3_emb06b', name: 'Qwen3-Embedding-0.6B (query instruction)', cardTitle: 'Qwen3 embedding + instruction' },
+};
+
+// Reranks the tab's own embedding candidates and removes those the reranker judges irrelevant.
+const RERANK_CARDS = {
+  qwen: { url: '/search/api/qwen-rerank', model: 'qwen3_reranker', title: 'Qwen3 embedding + Qwen3-Reranker-0.6B', name: 'Qwen3-Reranker-0.6B', short: 'Rerank' },
 };
 
 const RERANKERS = {
@@ -211,7 +216,7 @@ const RERANKERS = {
 const TABS = {
   openai: { embedding: 'openai', modes: SHOW_MULTI_VECTOR ? ['cross-encoder', 'multi-vector'] : ['cross-encoder'] },
   gemma: { embedding: 'gemma', modes: ['cross-encoder'] },
-  qwen: { embedding: 'qwen', modes: [], compare: 'openai' },
+  qwen: { embedding: 'qwen', modes: [], rerank: 'qwen' },
 };
 
 function headerCell(label, className = '', title = '') {
@@ -238,9 +243,9 @@ function buildCard(id, { model, eyebrow, title, pipeline, columns }) {
   return { section, chips, summary, body, columns: columns.length };
 }
 
-const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, modes, compare }]) => {
+const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, modes, rerank }]) => {
   const dense = EMBEDDINGS[embedding];
-  const first = RERANKERS[modes[0]];
+  const first = RERANKERS[modes[0]] ?? RERANK_CARDS[rerank];
   const baseline = buildCard(`${tab}-baseline`, {
     model: dense.model,
     eyebrow: 'Baseline · every query',
@@ -254,16 +259,18 @@ const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, mo
     ],
   });
   baseline.hasRankColumn = Boolean(first);
-  // Optional comparison card: the other embedding's plain cosine, with the same company filter.
-  const compareCard = compare && buildCard(`${tab}-compare`, {
-    model: EMBEDDINGS[compare].model,
-    eyebrow: 'Comparison · same company filter',
-    title: EMBEDDINGS[compare].cardTitle,
-    pipeline: `Ranked by ${EMBEDDINGS[compare].name} cosine similarity. No instruction, no reranking, same deterministic company filter as the ${dense.label} list.`,
+  const rerankConfig = RERANK_CARDS[rerank];
+  const rerankCard = rerankConfig && buildCard(`${tab}-rerank`, {
+    model: rerankConfig.model,
+    eyebrow: 'Reranked · every query',
+    title: rerankConfig.title,
+    pipeline: `The ${dense.label} list's candidates, scored by ${rerankConfig.name} on business function only: company names are removed (the company filter still applies) and each contact type carries its business process. Candidates below the minimum P(yes) are removed. Hover a row to see the text the reranker saw.`,
     columns: [
       headerCell('#', 'num'),
       headerCell('Contact type'),
-      headerCell(`${EMBEDDINGS[compare].label} cosine`, 'final-col'),
+      headerCell(`${dense.label} cos.`, 'num', `Cosine similarity of the stored ${dense.name} vectors`),
+      headerCell('P(yes)', 'final-col', `${rerankConfig.name} probability that the contact type meets the request; the list is sorted by it, contacts of the queried company first`),
+      headerCell(`${dense.label} #`, 'num', `Rank of the same contact type in the ${dense.cardTitle ?? 'Embedding Only'} list`),
     ],
   });
   const adaptive = modes.map((mode) => {
@@ -285,8 +292,8 @@ const cards = Object.fromEntries(Object.entries(TABS).map(([tab, { embedding, mo
     card.section.classList.add('adaptive-card');
     return { mode, ...card };
   });
-  document.querySelector(`#cards-${tab}`).append(baseline.section, ...(compareCard ? [compareCard.section] : []), ...adaptive.map((card) => card.section));
-  return [tab, { baseline, compare: compareCard, adaptive }];
+  document.querySelector(`#cards-${tab}`).append(baseline.section, ...(rerankCard ? [rerankCard.section] : []), ...adaptive.map((card) => card.section));
+  return [tab, { baseline, rerank: rerankCard, adaptive }];
 }));
 
 function renderPlaceholder(card, message, isError = false) {
@@ -295,10 +302,10 @@ function renderPlaceholder(card, message, isError = false) {
   card.body.replaceChildren(emptyRow(card.columns, message, isError));
 }
 
-function renderBaseline(card, result, otherRanks) {
+function renderBaseline(card, result, otherRanks, removedIds) {
   if (result.pending || result.error) return renderPlaceholder(card, result.error ?? 'Searching...', Boolean(result.error));
   card.chips.replaceChildren(
-    element('li', {}, `${result.dimensions}-d`),
+    ...(result.dimensions ? [element('li', {}, `${result.dimensions}-d`)] : []),
     element('li', {}, `${result.vectors} vectors`),
     element('li', {}, duration(result.elapsedMs)),
   );
@@ -308,10 +315,54 @@ function renderBaseline(card, result, otherRanks) {
       element('td', { className: 'num rank' }, String(index + 1)),
       pivotCell(item.text),
       scoreCell(item.score),
-      ...(card.hasRankColumn ? [otherRankCell(otherRanks?.get(item.id), index)] : []));
+      ...(card.hasRankColumn
+        ? [removedIds?.has(item.id)
+          ? element('td', { className: 'num muted', title: 'Removed by the reranker as irrelevant' }, 'removed')
+          : otherRankCell(otherRanks?.get(item.id), index)]
+        : []));
     row.dataset.id = item.id;
     return row;
   }) : [emptyRow(card.columns, 'No results.')]));
+}
+
+function renderRerank(card, result) {
+  if (result.pending || result.error) return renderPlaceholder(card, result.error ?? 'Searching...', Boolean(result.error));
+  card.chips.replaceChildren(
+    element('li', {}, `min P(yes) ${fixed(result.minScore, 2)}`),
+    element('li', {}, `${result.candidateCount} candidates`),
+    element('li', {}, `rerank ${duration(result.rerankMs)}`),
+    element('li', {}, duration(result.elapsedMs)),
+  );
+  card.summary.textContent = [
+    result.rerankText !== result.query ? `Reranker sees “${result.rerankText}”.` : '',
+    `${result.removedCount} of ${result.candidateCount} candidates scored below ${fixed(result.minScore, 2)} and were removed.`,
+  ].filter(Boolean).join(' ');
+  const row = (item, index) => {
+    const tr = element('tr', {},
+      element('td', { className: 'num rank' }, index == null ? '–' : String(index + 1)),
+      pivotCell(item.text),
+      element('td', { className: 'num' }, fixed(item.denseScore)),
+      scoreCell(item.score),
+      index == null
+        ? element('td', { className: 'num muted' }, String(item.denseRank))
+        : otherRankCell(item.denseRank, index));
+    tr.dataset.id = item.id;
+    if (item.rerankText) tr.title = `Reranker saw: ${item.rerankText}`;
+    return tr;
+  };
+  const removed = result.removed ?? [];
+  card.body.replaceChildren(
+    ...(result.results.length ? result.results.map(row) : [emptyRow(card.columns, 'No candidate passed the reranker.')]),
+    ...(removed.length
+      ? [element('tr', { className: 'removed-divider' }, element('td', { colSpan: card.columns },
+          `Removed as irrelevant (P(yes) below ${fixed(result.minScore, 2)})`)),
+        ...removed.map((item) => {
+          const tr = row(item);
+          tr.classList.add('removed');
+          return tr;
+        })]
+      : []),
+  );
 }
 
 function renderAdaptive(card, result, denseRanks, dense) {
@@ -353,11 +404,13 @@ function renderTab(tab) {
   const state = tabState[tab];
   if (!state) return;
   const [baselineResult, ...rest] = state.results;
-  const { baseline, compare, adaptive } = cards[tab];
-  const compareResult = compare ? rest.shift() : undefined;
+  const { baseline, rerank, adaptive } = cards[tab];
+  const rerankResult = rerank ? rest.shift() : undefined;
   const adaptiveResults = rest;
-  renderBaseline(baseline, baselineResult, adaptiveResults[0]?.results ? ranks(adaptiveResults[0].results) : undefined);
-  if (compare) renderBaseline(compare, compareResult);
+  const otherResult = rerankResult ?? adaptiveResults[0];
+  renderBaseline(baseline, baselineResult, otherResult?.results ? ranks(otherResult.results) : undefined,
+    rerankResult?.removed ? new Set(rerankResult.removed.map((item) => item.id)) : undefined);
+  if (rerank) renderRerank(rerank, rerankResult);
   const denseRanks = baselineResult.results ? ranks(baselineResult.results) : undefined;
   adaptive.forEach((card, index) => renderAdaptive(card, adaptiveResults[index], denseRanks, EMBEDDINGS[TABS[tab].embedding]));
   if (tab !== activeTab) return;
@@ -367,7 +420,7 @@ function renderTab(tab) {
   rawJson.textContent = JSON.stringify(
     Object.fromEntries([
       ['embeddingOnly', baselineResult],
-      ...(compare ? [['comparisonCosine', compareResult]] : []),
+      ...(rerank ? [['reranked', rerankResult]] : []),
       ...adaptive.map((card, index) => [card.mode, adaptiveResults[index]]),
     ]),
     null, 2);
@@ -401,9 +454,9 @@ function updateActivity() {
   activityPhase.textContent = TABS[activeTab]?.embedding === 'gemma'
     ? 'Searching… EmbeddingGemma2 starts a Docker container per query, so this takes several seconds.'
     : TABS[activeTab]?.embedding === 'qwen'
-      ? 'Searching… Qwen3-Embedding-0.6B runs on the local CPU service, so the first query may take longer.'
+      ? 'Searching… Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B run on the local CPU, so this takes several seconds.'
       : 'Searching…';
-  const adaptive = state?.results[TABS[activeTab]?.compare ? 2 : 1];
+  const adaptive = state?.results[TABS[activeTab]?.rerank ? 2 : 1];
   if (!state || state.request || !adaptive) return setStatus('');
   setStatus(adaptive.error ? `“${searchParams.query}”` : `“${adaptive.query}” · run ${adaptive.runId}`);
 }
@@ -420,11 +473,11 @@ async function runTab(tab) {
   }
   existing?.request?.abort();
   const { query, config, rerankMinRelativeScore } = searchParams;
-  const { embedding, modes, compare } = TABS[tab];
+  const { embedding, modes, rerank } = TABS[tab];
   const dense = EMBEDDINGS[embedding];
   const requests = [
     [dense.url, { query, topK: config.topK }],
-    ...(compare ? [[EMBEDDINGS[compare].filteredUrl, { query, topK: config.topK }]] : []),
+    ...(rerank ? [[RERANK_CARDS[rerank].url, { query, topK: config.topK }]] : []),
     ...modes.map((mode) => ['/search/api/run', { query, pipeline: dense.pipeline, config: { ...config, rerankerMode: mode, rerankMinRelativeScore } }]),
   ];
   const state = { key: searchKey, request: new AbortController(), results: requests.map(() => ({ pending: true })) };

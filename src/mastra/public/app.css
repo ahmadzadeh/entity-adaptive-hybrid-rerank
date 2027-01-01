@@ -961,6 +961,22 @@ code {
   color: var(--muted);
 }
 
+.results-table .removed-divider td {
+  padding-block: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-block-start: 1px dashed var(--border);
+}
+
+.results-table tr.removed {
+  opacity: 0.6;
+}
+
+.results-table tr.removed .pivot {
+  text-decoration: line-through;
+}
+
 .final-col {
   min-inline-size: 12rem;
 }

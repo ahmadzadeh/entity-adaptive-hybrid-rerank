@@ -60,6 +60,24 @@ export function contactCompany(name: string): string | undefined {
   return findCompanies(name)[0];
 }
 
+const SEPARATOR = '(?:\\s*(?:\\bfor\\b|[-–—]))?';
+const LEGAL_FORM = '(?:\\s+(?:AG|GmbH|SE|Inc\\.?))?';
+const COMPANY_MENTIONS: readonly RegExp[] = ALIASES.map(
+  ({ pattern }) => new RegExp(`${SEPARATOR}\\s*${pattern.source}${LEGAL_FORM}`, 'giu'),
+);
+
+/**
+ * Removes company names (and a dangling "for" or dash before them) so a model judges only the business function:
+ * "Invoice Responsible for Bosch" -> "Invoice Responsible", "ZFLifetec_Logistics" -> "Logistics". Apply it to raw
+ * names, before label formatting splits "ZFLifetec". Returns the text unchanged if nothing else would remain.
+ */
+export function removeCompanyNames(text: string): string {
+  const stripped = COMPANY_MENTIONS.reduce((result, pattern) => result.replace(pattern, ' '), text)
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s_\-–—]+|[\s_\-–—]+$/g, '');
+  return stripped || text;
+}
+
 export interface CompanyCandidate {
   text: string;
 }

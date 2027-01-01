@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contactCompany, filterByCompany, findCompanies } from '../../src/retrieval/company-filter';
+import { contactCompany, filterByCompany, findCompanies, removeCompanyNames } from '../../src/retrieval/company-filter';
 import { formatQwenQuery } from '../../src/embeddings/qwen-query-format';
 
 describe('company filter', () => {
@@ -12,6 +12,21 @@ describe('company filter', () => {
   it('prefers the longest alias so Bosch Rexroth is not read as Bosch', () => {
     expect(findCompanies('Account Manager for Bosch Rexroth')).toEqual(['Bosch Rexroth']);
     expect(contactCompany('Account Manager for Bosch Rexroth')).toBe('Bosch Rexroth');
+  });
+
+  it('removes company names so only the business function remains', () => {
+    expect(removeCompanyNames('Rechnungskontakt Bosch')).toBe('Rechnungskontakt');
+    expect(removeCompanyNames('Contact Person for Logistics Quality (LOQ) for Bosch')).toBe('Contact Person for Logistics Quality (LOQ)');
+    expect(removeCompanyNames('Account Manager for Bosch Rexroth')).toBe('Account Manager');
+    expect(removeCompanyNames('ZFLifetec_Logistics')).toBe('Logistics');
+    expect(removeCompanyNames('Contact Person for Quality ZF Friedrichshafen AG')).toBe('Contact Person for Quality');
+    expect(removeCompanyNames('Board of Supervisors for Schaeffler - Supervisor 1')).toBe('Board of Supervisors - Supervisor 1');
+    expect(removeCompanyNames('EDI Responsible - Continental')).toBe('EDI Responsible');
+    expect(removeCompanyNames('Sales Manager')).toBe('Sales Manager');
+  });
+
+  it('keeps a text that is only a company name', () => {
+    expect(removeCompanyNames('Bosch')).toBe('Bosch');
   });
 
   it('matches company tokens glued to underscores but not inside other words', () => {

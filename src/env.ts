@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { QWEN_DEFAULT_QUERY_INSTRUCTION } from './embeddings/qwen-query-format';
 import { SHORT_LABEL_MODEL_DIMENSIONS, type ShortLabelModel } from './embeddings/short-label-embedder';
+import { QWEN_DEFAULT_RERANK_INSTRUCTION, QWEN_DEFAULT_RERANK_MIN_SCORE } from './retrieval/qwen-reranker-client';
 
 const envSchema = z.object({
   // Database of Embedding/gemma4/contact_search, which owns the contact_types table and its vectors.
@@ -38,6 +39,14 @@ const envSchema = z.object({
   QWEN_EMBEDDING_DIMENSION: z.coerce.number().int().positive().default(1024),
   // Set to an empty string to query without the instruction.
   QWEN_QUERY_INSTRUCTION: z.string().default(QWEN_DEFAULT_QUERY_INSTRUCTION),
+  // Qwen3-Reranker-0.6B (python qwen/reranker.py) for the Qwen tab's reranked card.
+  QWEN_RERANKER_URL: z.url().default('http://127.0.0.1:8003'),
+  QWEN_RERANKER_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  QWEN_RERANKER_INSTRUCTION: z.string().min(1).default(QWEN_DEFAULT_RERANK_INSTRUCTION),
+  // Candidates scoring below this P("yes") are removed as irrelevant; 0 keeps every candidate.
+  QWEN_RERANKER_MIN_SCORE: z.coerce.number().min(0).max(1).default(QWEN_DEFAULT_RERANK_MIN_SCORE),
+  // Dense candidates (before the company filter) passed to the reranker.
+  QWEN_RERANK_CANDIDATES: z.coerce.number().int().min(1).max(200).default(20),
 
   BGE_RERANKER_URL: z.url().default('http://127.0.0.1:8001'),
   BGE_RERANKER_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),

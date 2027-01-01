@@ -114,7 +114,7 @@ Infrastructure settings come from environment variables; see [.env.example](../.
 - Query latency: each dense query embedding starts a `docker run` that loads the model, about 7.5 s cold on this machine for qwen3. This is the same approach `contact_search` uses. For production, serve the dense model behind a long-running HTTP endpoint, the same way BGE-M3 is served.
 - Run `npm run dev` to start the self-hosted Mastra server and Studio.
   - The search UI is at `http://localhost:4111/search`. It is served from [src/mastra/public](../src/mastra/public) by custom server routes ([ui-routes.ts](../src/mastra/ui-routes.ts)) and uses `contact_search`'s stylesheet.
-  - For each run, the UI shows a collapsible routing card (entity score, the decision model's answers, and weights) and two pipeline tabs. Each tab has an "Embedding Only" baseline card and an adaptive card (the "Benchmark: OpenAI vs Qwen3 Instruction" tab shows only the baseline and the OpenAI embedding comparison card), built from the `TABS` config in [app.js](../src/mastra/public/app.js). That tab runs `instructionDenseQwen` (`src/workflows/instruction-dense.ts`), and `/search/api/qwen` for the baseline. It is instruction-only: no query classification, BM25, BGE-M3 multi-vector or cross-encoder reranking. It uses Qwen3-Embedding-0.6B over `embedding_qwen3_emb06b_cleaned`, with the business instruction applied to queries only, and a deterministic company filter (`filterByCompany`) that excludes contacts of other companies. The reranked variant of this approach is measured only by `npm run eval:qwen`, not shown in the UI.
+  - For each run, the UI shows a collapsible routing card (entity score, the decision model's answers, and weights) and two pipeline tabs. Each tab has an "Embedding Only" baseline card and an adaptive card (the "Qwen3: Instruction vs Reranker" tab instead shows an instruction-embedding card and a reranked card), built from the `TABS` config in [app.js](../src/mastra/public/app.js). The Qwen3 tab's first card, `/search/api/qwen`, is instruction-only: no query classification, BM25, BGE-M3 multi-vector or cross-encoder reranking (the `instructionDenseQwen` workflow in `src/workflows/instruction-dense.ts` runs the same pipeline). It uses Qwen3-Embedding-0.6B over `embedding_qwen3_emb06b_cleaned`, with the query instruction applied to queries only, and a deterministic company filter (`filterByCompany`) that excludes contacts of other companies before the top-K cut. The second card, `/search/api/qwen-rerank`, scores the same first `QWEN_RERANK_CANDIDATES` candidates with Qwen3-Reranker-0.6B (see [Qwen3 reranker](#qwen3-reranker)), removes those below `QWEN_RERANKER_MIN_SCORE` and lists the removed ones separately.
     - **OpenAI Embedding + Cross-Encoder ReRanking:** `/search/api/ada` and `/search/api/run` with `rerankerMode` `cross-encoder`. Setting `SHOW_MULTI_VECTOR` adds the BGE-M3 multi-vector card here.
     - **EmbeddingGemma2 + Cross-Encoder ReRanking:** `/search/api/gemma` and `/search/api/run` with `pipeline: 'gemma'`, which runs the `entityAdaptiveHybridRerankGemma` workflow. It is the same workflow, but dense retrieval embeds the query with `short-label-embeddings:gemma` (google/embeddinggemma-2) and searches `embedding_gemma_cleaned` (768-d). A `CachingEmbedder` shares one embedding between the tab's two requests, because each query starts the model in a short-lived Docker container (several seconds).
     - A tab searches only when it is opened, and keeps its results until the search inputs change. Tabs are selected by click, Enter or Space rather than on focus, since opening one starts a search. The selected tab is kept in the URL as `tab`.
@@ -171,9 +171,32 @@ Measured on 43 queries (the original 18 plus 25 queries `h01`-`h25` written acro
 |---|---|---|---|---|
 | none | 0.651 | 0.812 | 0.866 | 0.818 |
 | spec-original | 0.721 | 0.856 | 0.861 | 0.843 |
-| responsibility-or-process (default) | 0.791 | 0.898 | 0.928 | 0.909 |
+| responsibility-or-process (default) | 0.791 | 0.921 | 0.921 | 0.910 |
 
+- The instruction names no language, since queries can be in any language. Naming German and English scored the same (nDCG@10 0.909).
 - The company name must stay in the query. Stripping it before embedding lowered nDCG@10 to 0.60-0.73, because it is what ranks the queried company's contacts above generic ones.
 - Business terms in the instruction leak into every query. Naming "invoices and purchase orders" fixed `Rechnungskontakt Bosch` but ranked "Purchase Order Responsible for Bosch" first for `Geschäftsführung`. The default therefore names no business terms, and a unit test enforces that.
-- With only seven Bosch contacts, every Bosch contact outranks generic ones for a Bosch query. The instruction can order them, not remove them: for `Rechnungskontakt Bosch` the logistics quality contact is now last of the seven, and still first for `Lieferqualität Bosch`.
+- With only seven Bosch contacts, every Bosch contact outranks generic ones for a Bosch query. The instruction can order them, not remove them: for `Rechnungskontakt Bosch` the logistics quality contact stays in the list, and first for `Lieferqualität Bosch`. Removing it is the reranker's job (below).
 - The instruction was chosen on these 43 queries, so there is no untouched test set, and the `h` labels are hand-made. Review them and add queries before relying on the margins.
+
+### Qwen3 reranker
+
+[qwen/reranker.py](../qwen/reranker.py) serves `Qwen/Qwen3-Reranker-0.6B` following the model card: each pair is scored as P("yes") that the document meets the query and instruction. Unlike the BGE sigmoid score, P("yes") is comparable across queries, so `/search/api/qwen-rerank` removes candidates below an absolute `QWEN_RERANKER_MIN_SCORE`, even if that empties the list. [QwenRerankerClient](../src/retrieval/qwen-reranker-client.ts) prepares the input:
+
+- **Company-neutral**: `removeCompanyNames` strips company names from the query and the contact types, so the model judges only the business function. With the company kept, every Bosch contact scored at least 0.83 for `Rechnungskontakt Bosch`, including the logistics quality contact. The company filter still enforces companies, and kept results list the queried company's contacts before generic ones (`company-first`).
+- **Business process context**: [business-process.ts](../src/retrieval/business-process.ts) appends a process to each contact type, for example `Purchase Order Responsible (procure-to-pay: purchase orders, invoices, payments)`, on the document side only. Without it, the model scored purchase order roles 0.06-0.19 for an invoice request and removed them. Naming processes in the instruction instead made invoice and purchase order roles relevant for `Geschäftsführung`, `Lieferqualität` and `Vertrieb`.
+
+`npm run eval:qwen-rerank` reranks the same candidates (dense top `QWEN_RERANK_CANDIDATES` = 20 with the query instruction, then the company filter) per variant in [qwen-reranker-variants.json](../eval/fixtures/qwen-reranker-variants.json). "Irrelevant share" counts unlabeled results in the returned top 10; "relevant removed" counts labeled candidates below the threshold.
+
+| Variant (company-first) | Min P(yes) | nDCG@10 | MRR | Avg returned | Irrelevant share | Relevant removed | Empty lists |
+|---|---|---|---|---|---|---|---|
+| Dense only | - | 0.910 | 0.921 | 9.4 | 0.769 | 0 | 0 |
+| With company names | 0.1 | 0.870 | 0.891 | 6.1 | 0.572 | 0.081 | 3 |
+| Company-neutral | 0.1 | 0.875 | 0.904 | 4.8 | 0.540 | 0.125 | 0 |
+| Company-neutral + process (default) | 0.1 | 0.898 | 0.922 | 5.0 | 0.482 | 0.056 | 1 |
+| Company-neutral + process | 0.5 | 0.733 | 0.795 | 2.6 | 0.257 | 0.264 | 6 |
+
+- For `Rechnungskontakt Bosch` the default keeps Invoice (0.98), Additional Invoice (0.94), Purchase Order (0.64) and Additional Purchase Order (0.56), and removes the logistics quality contact (0.01).
+- Labeled candidates removed at 0.1: fallbacks such as 8D and quality contacts for `Rechnungskontakt TIFS`, Customer Service ASIA for a Europe query, CEO for `Technischer Geschäftsführer`, and CHRO for `Personalchef`. The last is a vocabulary gap of the 0.6B model (0.02 for "Personalchef", 0.93 for "Leiter Personal"), and empties that list.
+- Reranking 20 candidates takes about 3-5 s on CPU (`QWEN_RERANKER_THREADS`, default min(16, CPUs)).
+- The process rules are hand-written from the 72 current names; new contact types without a recognizable function are scored without a process.
