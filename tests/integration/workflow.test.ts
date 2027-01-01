@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { bm25Scores, rankBm25 } from '../../src/retrieval/bm25-retriever';
+import { rankBm25 } from '../../src/retrieval/bm25-retriever';
 import { searchResultSchema } from '../../src/workflows/schemas';
 import { FakeEmbedder, FakeReranker, InMemoryLexicalRetriever, InMemoryMultiVectorRepository } from '../helpers/fakes';
 import { createHarness, documents } from '../helpers/harness';
 
 const bm25Retriever = {
   search: async (query: string, limit: number) => rankBm25(query, documents, limit),
-  scoreAll: async (query: string) => bm25Scores(query, documents),
 };
 
 describe('name-only queries', () => {
@@ -36,31 +35,6 @@ describe('name-only queries', () => {
   it('use the embedding path when no BM25 retriever is configured', async () => {
     const result = await createHarness().retrieve('Bosch');
     expect(result.strategy).toBe('HYBRID');
-  });
-});
-
-describe('lexical reranker mode', () => {
-  it('fuses dense similarity with BM25 on names for named-entity queries', async () => {
-    const reranker = new FakeReranker();
-    const harness = createHarness({ bm25Retriever, reranker });
-    const result = await harness.retrieve('Vertriebsleiter Bosch', { rerankerMode: 'lexical' });
-
-    expect(result.strategy).toBe('HYBRID');
-    expect(result.weights.lexical).toBeCloseTo(0.675);
-    expect(result.results.map(r => r.id).slice(0, 2)).toEqual(['bosch', 'zf']);
-    expect(result.results[0]).toMatchObject({ normalizedLexicalScore: 1 });
-    expect(result.results[1]).toMatchObject({ rawLexicalScore: 0, normalizedLexicalScore: 0 });
-    expect(result.results[0].finalScore).toBeCloseTo(
-      result.weights.dense * result.results[0].normalizedDenseScore! + result.weights.lexical!,
-    );
-    expect(reranker.calls).toEqual([]);
-    expect(result.diagnostics).toMatchObject({ retrievalStats: { lexicalMatched: 1 } });
-  });
-
-  it('falls back to dense-only without a BM25 retriever', async () => {
-    const result = await createHarness().retrieve('Vertriebsleiter Bosch', { rerankerMode: 'lexical' });
-    expect(result.strategy).toBe('DENSE_ONLY');
-    expect(result.diagnostics?.fallbackReasons).toEqual([expect.stringMatching(/^lexical-scoring-failed/)]);
   });
 });
 

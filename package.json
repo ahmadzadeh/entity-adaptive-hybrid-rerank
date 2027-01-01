@@ -17,6 +17,7 @@
     "embed": "node --env-file-if-exists=.env --import tsx scripts/embed-multivectors.ts",
     "bge-m3": "uv run bge-m3/server.py",
     "reranker": "uv run bge-m3/reranker.py",
+    "dev:all": "concurrently --kill-others --names bge-m3,reranker,app --prefix-colors magenta,yellow,cyan \"npm:bge-m3\" \"npm:reranker\" \"npm:dev\"",
     "eval": "node --env-file-if-exists=.env --import tsx eval/run.ts"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "concurrently": "^10.1.0",
     "mastra": "^1.44.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

@@ -794,9 +794,17 @@ code {
 .chips .badge.hybrid,
 .chips .badge.dense_only,
 .chips .badge.lexical_only {
-  background: color-mix(in srgb, var(--model-color) 18%, transparent);
-  color: var(--text);
+  padding: 0.25rem 0.75rem;
+  background: var(--badge-bg);
+  color: #fff;
+  font-size: 0.9375rem;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--badge-bg) 28%, transparent);
 }
+
+.chips .badge.hybrid { --badge-bg: light-dark(#7e22ce, #9333ea); }
+.chips .badge.dense_only { --badge-bg: light-dark(#0f766e, #0d9488); }
+.chips .badge.lexical_only { --badge-bg: light-dark(#1d4ed8, #2563eb); }
 
 .chips .badge.warning {
   background: color-mix(in srgb, var(--error) 16%, transparent);
@@ -1091,8 +1099,6 @@ code {
     }
   }
 }
-
-[data-model="lexical"] { --model-color: light-dark(#1d4ed8, #93c5fd); }
 
 /* Side-by-side comparison */
 [data-model="azure_ada"] { --model-color: light-dark(#0369a1, #7dd3fc); }

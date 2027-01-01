@@ -22,10 +22,7 @@ export interface LexicalRetriever {
   search(query: string, limit: number): Promise<LexicalHit[]>;
 }
 
-export interface Bm25Retriever extends LexicalRetriever {
-  /** BM25 per contact type id; names without any query token are absent. */
-  scoreAll(query: string): Promise<Map<string, number>>;
-}
+export type Bm25Retriever = LexicalRetriever;
 
 export interface CrossEncoderReranker {
   /** Relevance scores in [0, 1], in input order. Not calibrated across queries. */

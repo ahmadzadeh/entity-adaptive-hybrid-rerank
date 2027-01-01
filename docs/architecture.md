@@ -56,7 +56,6 @@ The entity score is used only for routing. It never filters documents.
 - Sigmoid scores are not on the cosine scale and are often tiny (0.02 against 0.002). With `fixed-range` normalization they are divided by the top score instead. `min-max` and `identity` behave as for the other signals.
 - `rerankMinRelativeScore` drops candidates scoring below that fraction of the top cross-encoder score; the best candidate always stays. The default 0.05 comes from the labeled entity queries, where other companies' labels mostly scored below 5% of the top score.
 - `LEXICAL_ONLY` (step `bm25-ranking`) skips Ada, multi-vectors and the cross-encoder. It ranks contact type names with Okapi BM25 (k1 1.2, b 0.75) over `formatEntityLabel` tokens, ignores legal forms such as AG or GmbH, and returns only names containing every query token when any exist. `finalScore` is BM25 divided by the top BM25 score. If no name matches, the step falls back to dense-only ranking with `bm25-no-match`.
-- `rerankerMode` `lexical` (step `lexical-scoring`) fuses dense similarity with BM25 for every candidate: `dense × normalizedDense + lexical × BM25 / top BM25`, where candidates without a query token score 0. It uses the same query-adaptive weights as the other rerankers. Without a BM25 retriever it falls back to dense-only with `lexical-scoring-failed`.
 
 ## Modules
 
@@ -115,10 +114,9 @@ Infrastructure settings come from environment variables; see [.env.example](../.
 - Query latency: each dense query embedding starts a `docker run` that loads the model, about 7.5 s cold on this machine for qwen3. This is the same approach `contact_search` uses. For production, serve the dense model behind a long-running HTTP endpoint, the same way BGE-M3 is served.
 - Run `npm run dev` to start the self-hosted Mastra server and Studio.
   - The search UI is at `http://localhost:4111/search`. It is served from [src/mastra/public](../src/mastra/public) by custom server routes ([ui-routes.ts](../src/mastra/ui-routes.ts)) and uses `contact_search`'s stylesheet.
-  - For each run, the UI shows a collapsible routing card (entity score, the decision model's answers, and weights) and three pipeline tabs. Each tab has an "Embedding Only" baseline card and an adaptive card, built from the `TABS` config in [app.js](../src/mastra/public/app.js):
+  - For each run, the UI shows a collapsible routing card (entity score, the decision model's answers, and weights) and two pipeline tabs. Each tab has an "Embedding Only" baseline card and an adaptive card, built from the `TABS` config in [app.js](../src/mastra/public/app.js):
     - **OpenAI Embedding + Cross-Encoder ReRanking:** `/search/api/ada` and `/search/api/run` with `rerankerMode` `cross-encoder`. Setting `SHOW_MULTI_VECTOR` adds the BGE-M3 multi-vector card here.
     - **EmbeddingGemma2 + Cross-Encoder ReRanking:** `/search/api/gemma` and `/search/api/run` with `pipeline: 'gemma'`, which runs the `entityAdaptiveHybridRerankGemma` workflow. It is the same workflow, but dense retrieval embeds the query with `short-label-embeddings:gemma` (google/embeddinggemma-2) and searches `embedding_gemma_cleaned` (768-d). A `CachingEmbedder` shares one embedding between the tab's two requests, because each query starts the model in a short-lived Docker container (several seconds).
-    - **OpenAI + Lexical Ranking:** `/search/api/ada` and `/search/api/run` with `rerankerMode` `lexical`.
     - A tab searches only when it is opened, and keeps its results until the search inputs change. Tabs are selected by click, Enter or Space rather than on focus, since opening one starts a search. The selected tab is kept in the URL as `tab`.
   - `/search/api/ada-rerank` (always-on cross-encoder) is not shown in the UI but remains for `eval/compare-ui.ts`. Hovering a row highlights the same contact type in every card. Step timings remain in raw JSON.
   - The workflow is registered as `entityAdaptiveHybridRerank`.

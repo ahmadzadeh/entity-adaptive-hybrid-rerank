@@ -18,7 +18,6 @@ export function calculateWeights(
   const clampedEntityScore = Math.min(1, Math.max(0, entityScore));
   const rerankWeight = maxRerankWeight * clampedEntityScore;
   if (mode === 'cross-encoder') return { dense: 1 - rerankWeight, multiVector: 0, crossEncoder: rerankWeight };
-  if (mode === 'lexical') return { dense: 1 - rerankWeight, multiVector: 0, lexical: rerankWeight };
   return { dense: 1 - rerankWeight, multiVector: rerankWeight };
 }
 

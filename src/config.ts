@@ -4,7 +4,7 @@ export const normalizationKindSchema = z.enum(['identity', 'min-max', 'fixed-ran
 export type NormalizationKind = z.infer<typeof normalizationKindSchema>;
 
 /** Which second signal the HYBRID branch fuses with dense similarity. */
-export const rerankerModeSchema = z.enum(['multi-vector', 'cross-encoder', 'lexical']);
+export const rerankerModeSchema = z.enum(['multi-vector', 'cross-encoder']);
 export type RerankerMode = z.infer<typeof rerankerModeSchema>;
 
 export const adaptiveRetrievalConfigSchema = z.object({

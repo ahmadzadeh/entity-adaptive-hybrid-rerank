@@ -15,7 +15,6 @@ import { createNormalizer } from '../scoring/normalization';
 import {
   fuseCandidates,
   fuseCrossEncoderCandidates,
-  fuseLexicalCandidates,
   normalizeCandidateScores,
   rankDenseOnly,
   scoreMultiVector,
@@ -42,7 +41,7 @@ export interface RetrievalDependencies {
   denseRetriever: DenseRetriever;
   multiVectorRepository: MultiVectorRepository;
   lexicalRetriever?: LexicalRetriever;
-  /** BM25 over names: name-only queries and rerankerMode 'lexical'. Without it both use the dense ranking. */
+  /** BM25 over names for name-only queries. Without it they use the embedding path. */
   bm25Retriever?: Bm25Retriever;
   /** Required only for rerankerMode 'cross-encoder'; without it that branch falls back to dense-only. */
   reranker?: CrossEncoderReranker;
@@ -446,38 +445,6 @@ export function createRetrievalSteps(deps: RetrievalDependencies) {
     },
   });
 
-  const lexicalScoringStep = createStep({
-    id: 'lexical-scoring',
-    description: 'Fuses dense similarity with BM25 over contact type names, using query-adaptive weights',
-    inputSchema: denseRetrievalOutputSchema,
-    outputSchema: rankedOutputSchema,
-    execute: async ({ inputData, mastra }) => {
-      const startedAt = performance.now();
-      const { candidates, queryMultiVector: _q, ...context } = inputData;
-      const normalizer = createNormalizer(context.config.normalization);
-      try {
-        if (!deps.bm25Retriever) throw new Error('no BM25 retriever is configured');
-        const scores = await deps.bm25Retriever.scoreAll(context.query);
-        return {
-          ...context,
-          results: fuseLexicalCandidates(candidates, normalizer, context.weights, scores),
-          retrievalStats: { ...context.retrievalStats, lexicalMatched: candidates.filter(c => scores.has(c.id)).length },
-          timingsMs: { ...context.timingsMs, 'lexical-scoring': elapsed(startedAt) },
-        };
-      } catch (error) {
-        loggerFor(mastra, deps)?.warn('Lexical scoring failed; falling back to dense-only', { error: errorMessage(error) });
-        return {
-          ...context,
-          strategy: 'DENSE_ONLY' as const,
-          weights: { ...DENSE_ONLY_WEIGHTS },
-          fallbackReasons: [...context.fallbackReasons, `lexical-scoring-failed: ${errorMessage(error)}`],
-          results: rankDenseOnly(candidates, normalizer),
-          timingsMs: { ...context.timingsMs, 'lexical-scoring': elapsed(startedAt) },
-        };
-      }
-    },
-  });
-
   const denseRankingStep = createStep({
     id: 'dense-ranking',
     description: 'Ranks candidates by dense similarity only',
@@ -504,7 +471,6 @@ export function createRetrievalSteps(deps: RetrievalDependencies) {
       const ranked =
         inputData['hybrid-scoring'] ??
         inputData['cross-encoder-scoring'] ??
-        inputData['lexical-scoring'] ??
         inputData['dense-ranking'];
       if (!ranked) throw new Error('No retrieval branch produced results');
       return ranked;
@@ -573,7 +539,6 @@ export function createRetrievalSteps(deps: RetrievalDependencies) {
     linearScoreFusionStep,
     crossEncoderScoringStep,
     crossEncoderFusionStep,
-    lexicalScoringStep,
     denseRankingStep,
     bm25RankingStep,
     selectRankedStep,

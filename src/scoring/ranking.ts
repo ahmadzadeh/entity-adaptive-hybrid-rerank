@@ -22,7 +22,6 @@ export interface SearchResult {
   normalizedDenseScore: number;
   normalizedMultiVectorScore?: number;
   normalizedCrossEncoderScore?: number;
-  normalizedLexicalScore?: number;
   finalScore: number;
   metadata?: Record<string, unknown>;
 }
@@ -166,34 +165,6 @@ export function fuseCrossEncoderCandidates(
             metadata: candidate.metadata,
           }],
     ),
-  );
-}
-
-/** Linear fusion of dense and BM25 scores; BM25 is divided by the top candidate's BM25, names without a query token get 0. */
-export function fuseLexicalCandidates(
-  candidates: readonly ScoredCandidate[],
-  denseNormalizer: ScoreNormalizer,
-  weights: RankingWeights,
-  lexicalScores: ReadonlyMap<string, number>,
-): SearchResult[] {
-  const normalizedDense = denseNormalizer.normalize(candidates.map(c => c.rawDenseScore));
-  const rawLexical = candidates.map(c => lexicalScores.get(c.id) ?? 0);
-  const maxLexical = Math.max(0, ...rawLexical);
-  const lexicalWeight = weights.lexical ?? 0;
-  return sortByFinalScore(
-    candidates.map((candidate, i) => {
-      const normalizedLexicalScore = maxLexical > 0 ? rawLexical[i] / maxLexical : 0;
-      return {
-        id: candidate.id,
-        text: candidate.text,
-        rawDenseScore: candidate.rawDenseScore,
-        rawLexicalScore: rawLexical[i],
-        normalizedDenseScore: normalizedDense[i],
-        normalizedLexicalScore,
-        finalScore: weights.dense * normalizedDense[i] + lexicalWeight * normalizedLexicalScore,
-        metadata: candidate.metadata,
-      };
-    }),
   );
 }
 

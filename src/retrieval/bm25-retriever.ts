@@ -45,11 +45,6 @@ function scoreDocuments(
     .filter(({ hit }) => hit.lexicalScore > 0);
 }
 
-/** BM25 per document id; names without any query token are absent. */
-export function bm25Scores(query: string, documents: readonly { id: string; text: string }[]): Map<string, number> {
-  return new Map(scoreDocuments(query, documents).map(({ hit }) => [hit.id, hit.lexicalScore]));
-}
-
 /** Ranked BM25 hits; when some names contain every query token (ZF + Lifetec), only those are returned. */
 export function rankBm25(
   query: string,
@@ -74,10 +69,6 @@ export class PgBm25Retriever implements Bm25Retriever {
 
   async search(query: string, limit: number): Promise<LexicalHit[]> {
     return rankBm25(query, await this.#documents(), limit);
-  }
-
-  async scoreAll(query: string): Promise<Map<string, number>> {
-    return bm25Scores(query, await this.#documents());
   }
 
   async #documents() {

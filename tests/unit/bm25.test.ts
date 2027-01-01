@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bm25Scores, bm25Tokens, rankBm25 } from '../../src/retrieval/bm25-retriever';
+import { bm25Tokens, rankBm25 } from '../../src/retrieval/bm25-retriever';
 
 const labels = [
   { id: '1', text: 'Account Manager for Schaeffler' },
@@ -36,11 +36,5 @@ describe('BM25', () => {
   it('ignores legal forms unless the query is nothing else', () => {
     expect(rankBm25('Schaeffler AG', labels, 10).map(h => h.id).sort()).toEqual(['1', '2']);
     expect(rankBm25('AG', labels, 10).map(h => h.id)).toEqual(['3']);
-  });
-
-  it('scores every name with a query token, including partial matches', () => {
-    const scores = bm25Scores('ZF Lifetec', labels);
-    expect([...scores.keys()].sort()).toEqual(['3', '4', '5', '6']);
-    expect(scores.get('4')!).toBeGreaterThan(scores.get('6')!);
   });
 });

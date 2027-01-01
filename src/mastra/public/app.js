@@ -198,12 +198,6 @@ const RERANKERS = {
     columnTitle: 'bge-reranker-v2-m3 sigmoid score, not a probability; empty when the query was not reranked',
     fusedWith: 'bge-reranker-v2-m3',
   },
-  lexical: {
-    title: 'Embedding + Lexical Ranking (BM25)', column: 'BM25', short: 'BM25', model: 'lexical',
-    key: 'rawLexicalScore', weight: 'lexical', signal: 'BM25', digits: 2,
-    columnTitle: 'BM25 over contact names; 0 when the name contains no query word, empty when the query was not reranked',
-    fusedWith: 'BM25 on contact names',
-  },
   'multi-vector': {
     title: 'Embedding + BGE-M3 multi-vector', column: 'MaxSim', short: 'MV', model: 'qwen3',
     key: 'rawMultiVectorScore', weight: 'multiVector', signal: 'MaxSim', digits: 3,
@@ -216,7 +210,6 @@ const RERANKERS = {
 const TABS = {
   openai: { embedding: 'openai', modes: SHOW_MULTI_VECTOR ? ['cross-encoder', 'multi-vector'] : ['cross-encoder'] },
   gemma: { embedding: 'gemma', modes: ['cross-encoder'] },
-  lexical: { embedding: 'openai', modes: ['lexical'] },
 };
 
 function headerCell(label, className = '', title = '') {
@@ -313,9 +306,7 @@ function renderAdaptive(card, result, denseRanks, dense) {
   card.section.dataset.strategy = result.strategy;
   const reranked = result.strategy === 'HYBRID';
   const nameOnly = result.strategy === 'LEXICAL_ONLY';
-  const scored = card.mode === 'lexical'
-    ? `${stats.lexicalMatched ?? 0} candidates contain a query word`
-    : `${(card.mode === 'cross-encoder' ? stats.crossEncoderScored : stats.multiVectorScored) ?? 0} candidates scored`;
+  const scored = `${(card.mode === 'cross-encoder' ? stats.crossEncoderScored : stats.multiVectorScored) ?? 0} candidates scored`;
   card.chips.replaceChildren(
     element('li', { className: `badge ${result.strategy.toLowerCase()}` }, nameOnly ? 'BM25' : reranked ? 'Reranked' : 'Not reranked'),
     element('li', {}, duration(result.elapsedMs)),

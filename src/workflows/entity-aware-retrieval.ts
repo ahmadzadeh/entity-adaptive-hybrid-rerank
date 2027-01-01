@@ -54,10 +54,6 @@ export function createEntityAwareRetrievalWorkflow(
         async ({ inputData }) => inputData.strategy === 'HYBRID' && inputData.config.rerankerMode === 'cross-encoder',
         crossEncoderScoringWorkflow,
       ],
-      [
-        async ({ inputData }) => inputData.strategy === 'HYBRID' && inputData.config.rerankerMode === 'lexical',
-        steps.lexicalScoringStep,
-      ],
       [async ({ inputData }) => inputData.strategy === 'DENSE_ONLY', steps.denseRankingStep],
     ])
     .then(steps.selectRankedStep)

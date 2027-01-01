@@ -71,7 +71,6 @@ export const searchResultSchema = z.object({
   normalizedDenseScore: z.number().optional(),
   normalizedMultiVectorScore: z.number().optional(),
   normalizedCrossEncoderScore: z.number().optional(),
-  normalizedLexicalScore: z.number().optional(),
   finalScore: z.number(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
@@ -94,7 +93,6 @@ export const rankedOutputSchema = strategyOutputSchema.extend({
 export const branchOutputSchema = z.object({
   'hybrid-scoring': rankedOutputSchema.optional(),
   'cross-encoder-scoring': rankedOutputSchema.optional(),
-  'lexical-scoring': rankedOutputSchema.optional(),
   'dense-ranking': rankedOutputSchema.optional(),
 });
 
