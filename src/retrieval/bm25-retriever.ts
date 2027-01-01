@@ -1,3 +1,4 @@
+import MiniSearch from 'minisearch';
 import type { Pool } from 'pg';
 import { formatEntityLabel } from '../embeddings/short-label-embedder';
 import type { ContactTypeTables } from './contact-types';
@@ -11,7 +12,7 @@ export function bm25Tokens(text: string): string[] {
 // Legal forms say nothing about which company is meant, but would match every "... AG" name.
 const LEGAL_FORMS = new Set(['ag', 'gmbh', 'se', 'kg', 'co', 'inc', 'ltd', 'llc', 'corp', 'plc', 'sa', 'nv', 'bv', 'spa']);
 
-/** Okapi BM25 with Lucene's non-negative IDF for every document that contains a query token. */
+/** Okapi BM25 (MiniSearch with its BM25+ delta set to 0) for every document that contains a query token. */
 function scoreDocuments(
   query: string,
   documents: readonly { id: string; text: string }[],
@@ -21,27 +22,22 @@ function scoreDocuments(
   const meaningful = allTokens.filter(token => !LEGAL_FORMS.has(token));
   const queryTokens = meaningful.length ? meaningful : allTokens;
   if (queryTokens.length === 0 || documents.length === 0) return [];
-  const docs = documents.map(document => ({ ...document, tokens: bm25Tokens(document.text) }));
-  const averageLength = docs.reduce((sum, doc) => sum + doc.tokens.length, 0) / docs.length || 1;
-  const idf = new Map(
-    queryTokens.map(token => {
-      const containing = docs.filter(doc => doc.tokens.includes(token)).length;
-      return [token, Math.log(1 + (docs.length - containing + 0.5) / (containing + 0.5))];
-    }),
-  );
 
-  return docs
-    .map(doc => {
-      let score = 0;
-      let matched = 0;
-      for (const token of queryTokens) {
-        const tf = doc.tokens.filter(t => t === token).length;
-        if (tf === 0) continue;
-        matched++;
-        score += (idf.get(token)! * tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc.tokens.length) / averageLength));
-      }
-      return { hit: { id: doc.id, text: doc.text, lexicalScore: score }, matchesAll: matched === queryTokens.length };
-    })
+  const index = new MiniSearch<{ id: string; text: string }>({
+    fields: ['text'],
+    storeFields: ['text'],
+    tokenize: bm25Tokens,
+    searchOptions: { tokenize: token => [token], combineWith: 'OR', bm25: { k: k1, b, d: 0 } },
+  });
+  index.addAll([...documents]);
+
+  // Each token is its own sub-query so MiniSearch does not re-tokenize it.
+  return index
+    .search({ combineWith: 'OR', queries: queryTokens })
+    .map(result => ({
+      hit: { id: String(result.id), text: result.text as string, lexicalScore: result.score },
+      matchesAll: new Set(result.terms).size === queryTokens.length,
+    }))
     .filter(({ hit }) => hit.lexicalScore > 0);
 }
 

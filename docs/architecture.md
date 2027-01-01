@@ -55,7 +55,7 @@ The entity score is used only for routing. It never filters documents.
 - Only the dense head (`max(topK, 30)` candidates) and every lexical match are reranked, because cross-encoder inference runs once per pair. Candidates outside that set are not ranked in this branch.
 - Sigmoid scores are not on the cosine scale and are often tiny (0.02 against 0.002). With `fixed-range` normalization they are divided by the top score instead. `min-max` and `identity` behave as for the other signals.
 - `rerankMinRelativeScore` drops candidates scoring below that fraction of the top cross-encoder score; the best candidate always stays. The default 0.05 comes from the labeled entity queries, where other companies' labels mostly scored below 5% of the top score.
-- `LEXICAL_ONLY` (step `bm25-ranking`) skips Ada, multi-vectors and the cross-encoder. It ranks contact type names with Okapi BM25 (k1 1.2, b 0.75) over `formatEntityLabel` tokens, ignores legal forms such as AG or GmbH, and returns only names containing every query token when any exist. `finalScore` is BM25 divided by the top BM25 score. If no name matches, the step falls back to dense-only ranking with `bm25-no-match`.
+- `LEXICAL_ONLY` (step `bm25-ranking`) skips Ada, multi-vectors and the cross-encoder. It ranks contact type names with Okapi BM25 (MiniSearch, k1 1.2, b 0.75, BM25+ delta 0) over `formatEntityLabel` tokens, ignores legal forms such as AG or GmbH, and returns only names containing every query token when any exist. `finalScore` is BM25 divided by the top BM25 score. If no name matches, the step falls back to dense-only ranking with `bm25-no-match`.
 
 ## Modules
 
