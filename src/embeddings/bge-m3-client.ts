@@ -1,20 +1,8 @@
 import { z } from 'zod';
 import { l2Normalize } from '../scoring/vector-math';
+import type { EmbedOptions, TextEmbedding, TextEmbedder } from './embedder';
 
-export interface EmbedOptions {
-  dense: boolean;
-  multiVector: boolean;
-  abortSignal?: AbortSignal;
-}
-
-export interface TextEmbedding {
-  dense?: number[];
-  multiVector?: number[][];
-}
-
-export interface TextEmbedder {
-  embed(texts: string[], options: EmbedOptions): Promise<TextEmbedding[]>;
-}
+export type { EmbedOptions, TextEmbedding, TextEmbedder } from './embedder';
 
 const embedResponseSchema = z.object({
   dense_vecs: z.array(z.array(z.number())).optional(),

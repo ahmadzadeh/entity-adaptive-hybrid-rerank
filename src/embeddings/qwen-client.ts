@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { l2Normalize } from '../scoring/vector-math';
-import type { EmbedOptions, TextEmbedder, TextEmbedding } from './bge-m3-client';
+import type { EmbedOptions, TextEmbedder, TextEmbedding } from './embedder';
 import { formatQwenQuery } from './qwen-query-format';
 
 const embedResponseSchema = z.object({ dense_vecs: z.array(z.array(z.number())) });
