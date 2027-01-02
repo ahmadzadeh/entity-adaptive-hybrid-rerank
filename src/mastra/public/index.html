@@ -130,18 +130,18 @@
     <div id="comparison" class="tabs" hidden>
       <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Retrieval pipelines">
         <button type="button" role="tab" id="tab-openai" data-tab="openai" aria-selected="true" focusgroupstart>OpenAI Embedding + Cross-Encoder ReRanking</button>
-        <button type="button" role="tab" id="tab-gemma" data-tab="gemma" aria-selected="false">EmbeddingGemma2 + Cross-Encoder ReRanking</button>
         <button type="button" role="tab" id="tab-qwen" data-tab="qwen" aria-selected="false">Benchmark: OpenAI vs Qwen3 Instruction</button>
+        <button type="button" role="tab" id="tab-gemma" data-tab="gemma" aria-selected="false">EmbeddingGemma2 + Cross-Encoder ReRanking</button>
       </div>
       <!-- Cards are built by app.js from its TABS config. -->
       <div role="tabpanel" id="panel-openai" data-tab="openai" aria-labelledby="tab-openai">
         <div class="comparison" id="cards-openai"></div>
       </div>
-      <div role="tabpanel" id="panel-gemma" data-tab="gemma" aria-labelledby="tab-gemma" hidden="until-found">
-        <div class="comparison" id="cards-gemma"></div>
-      </div>
       <div role="tabpanel" id="panel-qwen" data-tab="qwen" aria-labelledby="tab-qwen" hidden="until-found">
         <div class="comparison" id="cards-qwen"></div>
+      </div>
+      <div role="tabpanel" id="panel-gemma" data-tab="gemma" aria-labelledby="tab-gemma" hidden="until-found">
+        <div class="comparison" id="cards-gemma"></div>
       </div>
     </div>
 
